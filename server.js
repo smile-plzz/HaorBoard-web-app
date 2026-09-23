@@ -48,6 +48,17 @@ CREATE TABLE IF NOT EXISTS offers (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS one_active_hold ON holds(departure_id, room_id) WHERE status='active';
 `);
+// Add optional presentation fields without disturbing existing demo bookings.
+for (const [name,type] of [
+  ['source_url',"TEXT NOT NULL DEFAULT ''"],
+  ['itinerary',"TEXT NOT NULL DEFAULT ''"],
+  ['inclusions',"TEXT NOT NULL DEFAULT ''"],
+  ['exclusions',"TEXT NOT NULL DEFAULT ''"],
+  ['showcase',"INTEGER NOT NULL DEFAULT 0"]
+]) {
+  if (!db.prepare('PRAGMA table_info(boats)').all().some(column=>column.name===name))
+    db.exec(`ALTER TABLE boats ADD COLUMN ${name} ${type}`);
+}
 
 if (!db.prepare('SELECT id FROM boats LIMIT 1').get()) {
   const addBoat = db.prepare('INSERT INTO boats (name,tagline,description,departure_point,duration,highlights,theme) VALUES (?,?,?,?,?,?,?)');
@@ -72,6 +83,39 @@ if (!db.prepare('SELECT id FROM boats LIMIT 1').get()) {
       const end = new Date(date.getTime()+86400000);
       addDeparture.run(boat,date.toISOString().slice(0,10),end.toISOString().slice(0,10));
     }
+  }
+}
+
+// An operator concept is added independently of the initial sample seed, so
+// an already-deployed SQLite database gains it without losing existing data.
+let nautilusId=db.prepare("SELECT id FROM boats WHERE showcase=1 AND source_url=?").get('https://www.bdcruise.com/nautilus/')?.id;
+if (!nautilusId) {
+  nautilusId=db.prepare(`INSERT INTO boats
+    (name,tagline,description,departure_point,duration,highlights,theme,source_url,itinerary,inclusions,exclusions,showcase)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,1)`).run(
+    'Nautilus','A sourced concept preview for a Sunamganj houseboat',
+    'The BD Cruise listing describes an AC houseboat with attached washrooms, a spacious lobby, rooftop space, boat manager and cook. Cabin inventory, current rates and operating routes have not been confirmed by Nautilus.',
+    'Saheb Bari Ghat, Sunamganj','2 days · 1 night',
+    'AC cabins|Attached washrooms|Rooftop|Meals described in source','blue',
+    'https://www.bdcruise.com/nautilus/',
+    'The published example departs Sunamganj at 7:00 AM and returns around 7:00 PM the next day. It describes Tanguar Haor, Tekerghat, Niladri Lake, Jadukata River and Shimul Bagan. All stops require operator and route verification.',
+    'The published example describes cabin accommodation, meals and snacks, sightseeing, onboard staff and a rooftop dining area.',
+    'Travel to and from Sunamganj and personal expenses are excluded in the published example.'
+  ).lastInsertRowid;
+  const addExample=db.prepare('INSERT INTO rooms (boat_id,name,capacity,price_per_person,features) VALUES (?,?,?,?,?)');
+  for (const [name,capacity,features] of [
+    ['Cabin C example',4,'Published category capacity|Illustrative inventory'],
+    ['Cabin B example',5,'Published category capacity|Illustrative inventory'],
+    ['Cabin A example',6,'Published category capacity|Illustrative inventory'],
+    ['Penthouse example',8,'Traveler-reported capacity|Unverified room layout']
+  ]) addExample.run(nautilusId,name,capacity,15000,features);
+}
+if (!db.prepare("SELECT id FROM departures WHERE boat_id=? AND departure_date>=date('now') LIMIT 1").get(nautilusId)) {
+  const addDate=db.prepare('INSERT INTO departures (boat_id,departure_date,return_date) VALUES (?,?,?)');
+  const today=new Date();
+  for (let n=1;n<=4;n++) {
+    const day=new Date(Date.UTC(today.getUTCFullYear(),today.getUTCMonth(),today.getUTCDate()+n*7));
+    addDate.run(nautilusId,day.toISOString().slice(0,10),new Date(day.getTime()+86400000).toISOString().slice(0,10));
   }
 }
 
@@ -132,7 +176,7 @@ function send(res,status,data,headers={}) {
 }
 function catalog() {
   expire();
-  const boats=rows('SELECT * FROM boats ORDER BY id').map(b=>({
+  const boats=rows('SELECT * FROM boats ORDER BY showcase DESC,id').map(b=>({
     ...b, highlights:b.highlights.split('|'),
     rooms:rows('SELECT * FROM rooms WHERE boat_id=? ORDER BY capacity',b.id).map(r=>({...r,features:r.features.split('|')})),
     departures:rows("SELECT * FROM departures WHERE boat_id=? AND status='open' AND departure_date>=date('now') ORDER BY departure_date",b.id)

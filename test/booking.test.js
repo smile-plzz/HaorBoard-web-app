@@ -21,6 +21,11 @@ test('room holds prevent duplicate bookings; offers do not hold inventory',async
   try {
     await ready();
     const {data}=await call('/api/catalog');
+    const nautilus=data.boats.find(b=>b.showcase===1);
+    assert.ok(nautilus);
+    assert.equal(nautilus.source_url,'https://www.bdcruise.com/nautilus/');
+    assert.equal(nautilus.rooms.find(r=>r.name==='Cabin A example').capacity,6);
+    assert.equal(nautilus.rooms.find(r=>r.name==='Penthouse example').price_per_person,15000);
     const boat=data.boats[0],departure=boat.departures[0],room=boat.rooms[1];
     const key={departure_id:departure.id,room_id:room.id,guest_count:2};
     const offer=await call('/api/offers',{...key,amount:16000,guest_name:'Test Guest',guest_phone:'01700000000'});

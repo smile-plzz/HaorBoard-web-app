@@ -2,6 +2,14 @@ const $ = selector => document.querySelector(selector);
 const money = n => '৳' + Number(n).toLocaleString('en-BD');
 const fmt = date => new Date(date+'T12:00:00Z').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});
 const escapeHTML = value => String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+const showcaseMode=new URLSearchParams(location.search).get('showcase')==='nautilus';
+if(showcaseMode){
+  document.title='Nautilus concept preview — HaorBoard';
+  $('.hero h1').innerHTML='A journey aboard<br><em>Nautilus.</em><br>A booking concept.';
+  $('.hero p').textContent='See how one houseboat could present its trip, rooms, dates and offers in a clear booking experience.';
+  $('.intro .section-kicker').textContent='OPERATOR CONCEPT PREVIEW';
+  $('.demo-banner').innerHTML='<strong>Independent concept preview</strong><span>Nautilus has not approved this demo · illustrative dates, rooms and prices · no real bookings · <a href="/">View full marketplace</a></span>';
+}
 let catalog={boats:[]};
 let current=null,chosenDate=null,chosenRoom=null,hold=null;
 const modal=$('#modal'),modalBody=$('#modal-body');
@@ -27,11 +35,11 @@ async function refresh(){
 }
 function renderBoats(){
   const date=$('#date-filter').value,guests=Number($('#guests-filter').value);
-  const items=catalog.boats.filter(b=>b.departures.some(d=>(!date||d.departure_date===date)&&b.rooms.some(r=>r.capacity>=guests&&!d.unavailable.includes(r.id))));
+  const items=catalog.boats.filter(b=>(!showcaseMode||b.showcase)&&b.departures.some(d=>(!date||d.departure_date===date)&&b.rooms.some(r=>r.capacity>=guests&&!d.unavailable.includes(r.id))));
   $('#result-count').textContent=`${items.length} boat${items.length===1?'':'s'} available`;
   $('#boats').innerHTML=items.length?items.map(b=>{
     const room=b.rooms.filter(r=>r.capacity>=guests).sort((a,c)=>a.capacity*a.price_per_person-c.capacity*c.price_per_person)[0];
-    return `<article class="boat-card"><div class="card-art ${b.theme}"><span class="art-tag">HOUSEBOAT · SUNAMGANJ</span></div><div class="card-content">
+    return `<article class="boat-card"><div class="card-art ${b.theme}"><span class="art-tag">${b.showcase?'SOURCED CONCEPT · UNVERIFIED':'SAMPLE HOUSEBOAT · SUNAMGANJ'}</span></div><div class="card-content">
       <span class="card-location">↗ ${escapeHTML(b.departure_point)}</span><h3>${escapeHTML(b.name)}</h3>
       <p>${escapeHTML(b.tagline)}</p><div class="card-line"></div><div class="card-meta"><div><small>Private rooms from</small><strong>${money(room.capacity*room.price_per_person)}</strong></div><button data-boat="${b.id}">Explore boat ↗</button></div></div></article>`;
   }).join(''):'<div class="empty">No rooms match those filters. Try another date or group size.</div>';
@@ -48,11 +56,12 @@ function renderBoat(){
   if (!chosenDate) return open('<div class="modal-inner"><h2>No departures yet</h2><p>Check back later.</p></div>');
   const unavailable=chosenDate.unavailable.includes(chosenRoom.id);
   const listed=chosenRoom.capacity*chosenRoom.price_per_person;
-  open(`<div class="modal-inner"><div class="section-kicker">THE BOAT</div><h2>${escapeHTML(current.name)}</h2><p class="muted">${escapeHTML(current.description)}<br>↗ ${escapeHTML(current.departure_point)} · ${escapeHTML(current.duration)}</p>
+  open(`<div class="modal-inner"><div class="section-kicker">${current.showcase?'INDEPENDENT CONCEPT PREVIEW':'THE BOAT'}</div><h2>${escapeHTML(current.name)}</h2><p class="muted">${escapeHTML(current.description)}<br>↗ ${escapeHTML(current.departure_point)} · ${escapeHTML(current.duration)}</p>
+  ${current.showcase?`<p class="notice">Published trip details are a reference, not operator-confirmed inventory or an official Nautilus booking page. <a href="${escapeHTML(current.source_url)}" target="_blank" rel="noopener noreferrer">View the BD Cruise source ↗</a></p><div class="source-details"><b>Published trip outline</b><p>${escapeHTML(current.itinerary)}</p><b>Package example</b><p>${escapeHTML(current.inclusions)}</p><b>Not included</b><p>${escapeHTML(current.exclusions)}</p></div>`:''}
   <h3>Choose a departure</h3><div class="departure-list">${current.departures.map(d=>`<button class="date-pill ${d.id===chosenDate.id?'active':''}" data-date="${d.id}">${fmt(d.departure_date)}</button>`).join('')}</div>
   <h3>Choose a private room</h3><div class="room-list">${current.rooms.map(r=>`<button class="room-option ${r.id===chosenRoom.id?'active':''}" data-room="${r.id}" ${chosenDate.unavailable.includes(r.id)?'disabled':''}><span><b>${escapeHTML(r.name)}</b><small>Up to ${r.capacity} guest${r.capacity===1?'':'s'} · ${escapeHTML(r.features.join(' · '))}${chosenDate.unavailable.includes(r.id)?' · Unavailable':''}</small></span><strong>${money(r.capacity*r.price_per_person)}</strong></button>`).join('')}</div>
   <div class="booking-summary"><div>${escapeHTML(chosenRoom.name)} · up to ${chosenRoom.capacity} guests</div><strong>${money(listed)} total</strong><div>At ${money(chosenRoom.price_per_person)} × ${chosenRoom.capacity} places · private room · package included</div></div>
-  <p class="notice">Preview only: no money is collected and these are fictional boats. A pending offer does not reserve the room.</p>
+  <p class="notice">Preview only: no money is collected. ${current.showcase?'These dates, cabin entries and the ৳15,000 per-person rate are illustrative, not Nautilus-approved availability or a current quote.':'These boats and dates are fictional.'} A pending offer does not reserve the room.</p>
   <div class="actions"><button class="button dark" id="book-now" ${unavailable?'disabled':''}>Book at listed price ↗</button><button class="button ghost" id="make-offer" ${unavailable?'disabled':''}>Make an offer</button></div></div>`);
   modalBody.querySelectorAll('[data-date]').forEach(btn=>btn.onclick=()=>{chosenDate=current.departures.find(d=>d.id===Number(btn.dataset.date));if(chosenDate.unavailable.includes(chosenRoom.id))chosenRoom=current.rooms.find(r=>!chosenDate.unavailable.includes(r.id))||current.rooms[0];renderBoat()});
   modalBody.querySelectorAll('[data-room]').forEach(btn=>btn.onclick=()=>{chosenRoom=current.rooms.find(r=>r.id===Number(btn.dataset.room));renderBoat()});

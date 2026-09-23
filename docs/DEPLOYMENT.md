@@ -50,6 +50,6 @@ Run `npm test` locally to check inventory concurrency. Never enter card data or 
 | Bookings disappear | Paid instance, attached disk and `DATA_DIR=/var/data` |
 | Wrong Node version | `.node-version` and any `NODE_VERSION` override |
 | Owner login fails | Actual secret in Render environment settings |
-| No real trips | Expected: all seed listings are fictional |
+| No real trips | Expected: the three generic boats are fictional, and Nautilus dates and rooms are illustrative |
 
 References: [Render Blueprints](https://render.com/docs/blueprint-spec), [persistent disks](https://render.com/docs/disks), [Node version priority](https://render.com/docs/node-version). Settings checked September 2026; confirm current pricing before creating paid resources.

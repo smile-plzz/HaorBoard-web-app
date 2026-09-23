@@ -11,7 +11,7 @@ The prototype is one Node.js service with static HTML/CSS/JavaScript and SQLite.
 | `test/booking.test.js` | Booking conflict and offer integration test |
 | `render.yaml` | One web service, secrets, health check and persistent disk |
 
-Neel Tara, Jolpoth and Shonar Nouka are **invented sample boats**.
+Neel Tara, Jolpoth and Shonar Nouka are **invented sample boats**. Nautilus is a sourced **concept preview** with illustrative, unverified room instances and dates; see [Nautilus showcase](NAUTILUS_SHOWCASE.md).
 
 ## Inventory and price
 
