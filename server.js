@@ -319,8 +319,10 @@ const server=http.createServer(async(req,res)=>{
     send(res,e.status||500,{error:e.status?e.message:'Unexpected server error'});
   }
 });
-if (process.env.NODE_ENV==='production' && (!process.env.ADMIN_PASSWORD||!process.env.SESSION_SECRET))
-  throw new Error('ADMIN_PASSWORD and SESSION_SECRET are required in production');
+if (process.env.NODE_ENV==='production') {
+  const missing=['ADMIN_PASSWORD','SESSION_SECRET'].filter(key=>!process.env[key]);
+  if (missing.length) throw new Error('Missing Render environment variable(s): '+missing.join(', ')+'. Add them in the service Environment settings and redeploy.');
+}
 const port=Number(process.env.PORT)||3000;
 if (process.env.NODE_ENV!=='test') server.listen(port,()=>console.log('HaorBoard listening on '+port));
 export {server,db};

@@ -46,7 +46,7 @@ The test exercises hold conflicts, checkout confirmation, owner room blocks, acc
 
 ## Deploy
 
-The included `render.yaml` configures a paid Render Starter web service with a persistent disk. Follow [the deployment guide](docs/DEPLOYMENT.md) before connecting the repository.
+The included `render.yaml` configures a paid Render Starter web service with a persistent disk. If you created a Render Web Service manually, you must add the secrets and disk settings yourself. Follow [the deployment guide](docs/DEPLOYMENT.md).
 
 ## Production boundary
 

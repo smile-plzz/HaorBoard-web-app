@@ -15,6 +15,21 @@ This deploys a **public demo**, not a live booking business. No real payment pro
 3. Enter `ADMIN_PASSWORD` when prompted. Render generates `SESSION_SECRET`. The Blueprint sets `NODE_ENV=production` and `DATA_DIR=/var/data`.
 4. Wait for the `/api/health` check, then open the assigned `onrender.com` address.
 
+## If you created a Web Service manually
+
+The Blueprint's `envVars` and disk settings are **not applied** to a Web Service created directly from the repository. A manual service may use `yarn` and `yarn start`; these commands work for this project. Configure the following in **Render → your service → Environment**:
+
+| Key | Value |
+| --- | --- |
+| `NODE_ENV` | `production` |
+| `ADMIN_PASSWORD` | A long, unique secret that you keep private |
+| `SESSION_SECRET` | A separate random secret of at least 32 bytes |
+| `DATA_DIR` | `/var/data` if you attached a disk there |
+
+You can generate a value for `SESSION_SECRET` locally with `openssl rand -base64 32`; paste the result into Render's environment settings, **never into the repository or a chat message**. Save the variables and redeploy the latest `main` commit. Both secrets are required whenever `NODE_ENV=production`.
+
+For durable sample bookings, upgrade the Web Service to a paid plan and attach a persistent disk with mount path `/var/data` before using `DATA_DIR=/var/data`. A free service without a disk can run the demo using its default local `data/` directory, but bookings will disappear on restart or redeploy. If you are remaining on the free plan, do not set `DATA_DIR=/var/data` and treat all state as disposable.
+
 `.node-version` pins Node 24.19.0; a `NODE_VERSION` override in Render takes precedence. SQLite writes to `/var/data/haorboard.sqlite` on the mounted disk. Health indicates that the server responds, not that the product is ready for real bookings.
 
 ## Smoke checks
