@@ -25,8 +25,11 @@ The Blueprint's `envVars` and disk settings are **not applied** to a Web Service
 | `ADMIN_PASSWORD` | A long, unique secret that you keep private |
 | `SESSION_SECRET` | A separate random secret of at least 32 bytes |
 | `DATA_DIR` | `/var/data` if you attached a disk there |
+| `SEED_DEMO_DATA` | Optional: `false` to start a **new empty database** without sample listings |
 
 You can generate a value for `SESSION_SECRET` locally with `openssl rand -base64 32`; paste the result into Render's environment settings, **never into the repository or a chat message**. Save the variables and redeploy the latest `main` commit. Both secrets are required whenever `NODE_ENV=production`.
+
+If you want to test the Nautilus concept, leave `SEED_DEMO_DATA` unset. Setting it to `false` later does not delete any existing sample boats or dates from the persistent database.
 
 For durable sample bookings, upgrade the Web Service to a paid plan and attach a persistent disk with mount path `/var/data` before using `DATA_DIR=/var/data`. A free service without a disk can run the demo using its default local `data/` directory, but bookings will disappear on restart or redeploy. If you are remaining on the free plan, do not set `DATA_DIR=/var/data` and treat all state as disposable.
 
@@ -38,7 +41,8 @@ For durable sample bookings, upgrade the Web Service to a paid plan and attach a
 2. Choose a date and room. A checkout hold should temporarily make that room unavailable elsewhere.
 3. Complete **sample** checkout, note its sample ID, and verify the room remains unavailable on refresh.
 4. Log in at `/owner`; confirm the booking appears and try a room block or offer.
-5. Restart or redeploy after confirming disk attachment; the sample booking should persist.
+5. In **Manage boats & rooms**, add a test boat and cabin. Add a departure, override its room rate and verify the public total changes. Close that departure and verify checkout cannot confirm it.
+6. Restart or redeploy after confirming disk attachment; the sample booking should persist.
 
 Run `npm test` locally to check inventory concurrency. Never enter card data or invite customers to book this demo.
 

@@ -1,6 +1,7 @@
 const $ = selector => document.querySelector(selector);
 const money = n => '৳' + Number(n).toLocaleString('en-BD');
 const fmt = date => new Date(date+'T12:00:00Z').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});
+const rate = (room,departure) => Number(departure?.prices?.[room.id]??room.price_per_person);
 const escapeHTML = value => String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 const showcaseMode=new URLSearchParams(location.search).get('showcase')==='nautilus';
 if(showcaseMode){
@@ -38,10 +39,12 @@ function renderBoats(){
   const items=catalog.boats.filter(b=>(!showcaseMode||b.showcase)&&b.departures.some(d=>(!date||d.departure_date===date)&&b.rooms.some(r=>r.capacity>=guests&&!d.unavailable.includes(r.id))));
   $('#result-count').textContent=`${items.length} boat${items.length===1?'':'s'} available`;
   $('#boats').innerHTML=items.length?items.map(b=>{
-    const room=b.rooms.filter(r=>r.capacity>=guests).sort((a,c)=>a.capacity*a.price_per_person-c.capacity*c.price_per_person)[0];
+    const options=b.departures.filter(d=>!date||d.departure_date===date)
+      .flatMap(d=>b.rooms.filter(r=>r.capacity>=guests&&!d.unavailable.includes(r.id)).map(r=>r.capacity*rate(r,d)));
+    const lowest=Math.min(...options);
     return `<article class="boat-card"><div class="card-art ${b.theme}"><span class="art-tag">${b.showcase?'SOURCED CONCEPT · UNVERIFIED':'SAMPLE HOUSEBOAT · SUNAMGANJ'}</span></div><div class="card-content">
       <span class="card-location">↗ ${escapeHTML(b.departure_point)}</span><h3>${escapeHTML(b.name)}</h3>
-      <p>${escapeHTML(b.tagline)}</p><div class="card-line"></div><div class="card-meta"><div><small>Private rooms from</small><strong>${money(room.capacity*room.price_per_person)}</strong></div><button data-boat="${b.id}">Explore boat ↗</button></div></div></article>`;
+      <p>${escapeHTML(b.tagline)}</p><div class="card-line"></div><div class="card-meta"><div><small>Private rooms from</small><strong>${money(lowest)}</strong></div><button data-boat="${b.id}">Explore boat ↗</button></div></div></article>`;
   }).join(''):'<div class="empty">No rooms match those filters. Try another date or group size.</div>';
   document.querySelectorAll('[data-boat]').forEach(button=>button.onclick=()=>showBoat(Number(button.dataset.boat)));
 }
@@ -55,12 +58,13 @@ function showBoat(id,dateId=null,roomId=null){
 function renderBoat(){
   if (!chosenDate) return open('<div class="modal-inner"><h2>No departures yet</h2><p>Check back later.</p></div>');
   const unavailable=chosenDate.unavailable.includes(chosenRoom.id);
-  const listed=chosenRoom.capacity*chosenRoom.price_per_person;
+  const currentRate=rate(chosenRoom,chosenDate),listed=chosenRoom.capacity*currentRate;
   open(`<div class="modal-inner"><div class="section-kicker">${current.showcase?'INDEPENDENT CONCEPT PREVIEW':'THE BOAT'}</div><h2>${escapeHTML(current.name)}</h2><p class="muted">${escapeHTML(current.description)}<br>↗ ${escapeHTML(current.departure_point)} · ${escapeHTML(current.duration)}</p>
-  ${current.showcase?`<p class="notice">Published trip details are a reference, not operator-confirmed inventory or an official Nautilus booking page. <a href="${escapeHTML(current.source_url)}" target="_blank" rel="noopener noreferrer">View the BD Cruise source ↗</a></p><div class="source-details"><b>Published trip outline</b><p>${escapeHTML(current.itinerary)}</p><b>Package example</b><p>${escapeHTML(current.inclusions)}</p><b>Not included</b><p>${escapeHTML(current.exclusions)}</p></div>`:''}
+  ${current.showcase?`<p class="notice">Published trip details are a reference, not operator-confirmed inventory or an official Nautilus booking page. <a href="${escapeHTML(current.source_url)}" target="_blank" rel="noopener noreferrer">View the BD Cruise source ↗</a></p>`:''}
+  ${current.itinerary||current.inclusions||current.exclusions?`<div class="source-details">${current.itinerary?`<b>Trip outline</b><p>${escapeHTML(current.itinerary)}</p>`:''}${current.inclusions?`<b>Included</b><p>${escapeHTML(current.inclusions)}</p>`:''}${current.exclusions?`<b>Not included</b><p>${escapeHTML(current.exclusions)}</p>`:''}</div>`:''}
   <h3>Choose a departure</h3><div class="departure-list">${current.departures.map(d=>`<button class="date-pill ${d.id===chosenDate.id?'active':''}" data-date="${d.id}">${fmt(d.departure_date)}</button>`).join('')}</div>
-  <h3>Choose a private room</h3><div class="room-list">${current.rooms.map(r=>`<button class="room-option ${r.id===chosenRoom.id?'active':''}" data-room="${r.id}" ${chosenDate.unavailable.includes(r.id)?'disabled':''}><span><b>${escapeHTML(r.name)}</b><small>Up to ${r.capacity} guest${r.capacity===1?'':'s'} · ${escapeHTML(r.features.join(' · '))}${chosenDate.unavailable.includes(r.id)?' · Unavailable':''}</small></span><strong>${money(r.capacity*r.price_per_person)}</strong></button>`).join('')}</div>
-  <div class="booking-summary"><div>${escapeHTML(chosenRoom.name)} · up to ${chosenRoom.capacity} guests</div><strong>${money(listed)} total</strong><div>At ${money(chosenRoom.price_per_person)} × ${chosenRoom.capacity} places · private room · package included</div></div>
+  <h3>Choose a private room</h3><div class="room-list">${current.rooms.map(r=>`<button class="room-option ${r.id===chosenRoom.id?'active':''}" data-room="${r.id}" ${chosenDate.unavailable.includes(r.id)?'disabled':''}><span><b>${escapeHTML(r.name)}</b><small>Up to ${r.capacity} guest${r.capacity===1?'':'s'} · ${escapeHTML(r.features.join(' · '))}${chosenDate.unavailable.includes(r.id)?' · Unavailable':''}</small></span><strong>${money(r.capacity*rate(r,chosenDate))}</strong></button>`).join('')}</div>
+  <div class="booking-summary"><div>${escapeHTML(chosenRoom.name)} · up to ${chosenRoom.capacity} guests</div><strong>${money(listed)} total</strong><div>At ${money(currentRate)} × ${chosenRoom.capacity} places · private room · package included</div></div>
   <p class="notice">Preview only: no money is collected. ${current.showcase?'These dates, cabin entries and the ৳15,000 per-person rate are illustrative, not Nautilus-approved availability or a current quote.':'These boats and dates are fictional.'} A pending offer does not reserve the room.</p>
   <div class="actions"><button class="button dark" id="book-now" ${unavailable?'disabled':''}>Book at listed price ↗</button><button class="button ghost" id="make-offer" ${unavailable?'disabled':''}>Make an offer</button></div></div>`);
   modalBody.querySelectorAll('[data-date]').forEach(btn=>btn.onclick=()=>{chosenDate=current.departures.find(d=>d.id===Number(btn.dataset.date));if(chosenDate.unavailable.includes(chosenRoom.id))chosenRoom=current.rooms.find(r=>!chosenDate.unavailable.includes(r.id))||current.rooms[0];renderBoat()});
@@ -96,7 +100,7 @@ async function confirmation(id){
   $('#done').onclick=close;
 }
 function offerForm(){
-  open(`<div class="modal-inner"><div class="section-kicker">MAKE IT YOURS</div><h2>Propose a price.</h2><p class="muted">${escapeHTML(current.name)} · ${escapeHTML(chosenRoom.name)} · ${fmt(chosenDate.departure_date)}. Listed total: ${money(chosenRoom.capacity*chosenRoom.price_per_person)}.</p>
+  open(`<div class="modal-inner"><div class="section-kicker">MAKE IT YOURS</div><h2>Propose a price.</h2><p class="muted">${escapeHTML(current.name)} · ${escapeHTML(chosenRoom.name)} · ${fmt(chosenDate.departure_date)}. Listed total: ${money(chosenRoom.capacity*rate(chosenRoom,chosenDate))}.</p>
   <form class="form" id="offer-form"><label>Number of guests<input name="guests" type="number" min="1" max="${chosenRoom.capacity}" value="${Math.min(Number($('#guests-filter').value),chosenRoom.capacity)}" required></label>
   <label>Your total offer (BDT)<input name="amount" type="number" min="1000" step="1" required placeholder="e.g. 65000"></label>
   <label>Your name<input name="name" required minlength="2" maxlength="100"></label><label>Phone number<input name="phone" type="tel" required placeholder="01XXXXXXXXX"></label>
@@ -111,6 +115,82 @@ function offerForm(){
       offerStatus(result.id,form.elements.namedItem('phone').value);
     }catch(err){toast(err.message)}
   };
+}
+async function manageListings(initialBoats=null,selectedBoat=null){
+  const boats=initialBoats||(await api('/api/owner/catalog')).boats;
+  const options='<option value="">New boat</option>'+boats.map(b=>`<option value="${b.id}">${escapeHTML(b.name)}</option>`).join('');
+  open(`<div class="modal-inner"><div class="section-kicker">OWNER CATALOG · DEMO</div><h2>Make it yours.</h2>
+    <p class="muted">Edit trip descriptions and cabin inventory. Existing demo bookings keep their agreed amount. Publishing a listing does not make it a real trip.</p>
+    <form class="form" id="boat-editor"><h3>Boat details</h3><label>Choose a boat<select name="id">${options}</select></label>
+      <label>Name<input name="name" required maxlength="100"></label><label>Short tagline<input name="tagline" required maxlength="180"></label>
+      <label>Description<textarea name="description" rows="4" required maxlength="1200"></textarea></label>
+      <label>Boarding point<input name="departure_point" required maxlength="180"></label>
+      <label>Duration<input name="duration" required maxlength="100" placeholder="2 days · 1 night"></label>
+      <label>Highlights (one per line)<textarea name="highlights" rows="3" maxlength="1200"></textarea></label>
+      <label>Theme<select name="theme"><option value="blue">Blue</option><option value="green">Green</option><option value="gold">Gold</option></select></label>
+      <label>Published source URL (optional)<input name="source_url" type="url" maxlength="400"></label>
+      <label>Itinerary summary<textarea name="itinerary" rows="3" maxlength="2000"></textarea></label>
+      <label>What is included<textarea name="inclusions" rows="3" maxlength="2000"></textarea></label>
+      <label>What is excluded<textarea name="exclusions" rows="3" maxlength="2000"></textarea></label>
+      <label><input name="published" type="checkbox" checked> Show in public catalog</label>
+      <button class="button dark" type="submit">Save boat</button></form>
+    <form class="form" id="room-editor"><h3>Private rooms</h3><label>Boat<select name="boat_id">${boats.map(b=>`<option value="${b.id}">${escapeHTML(b.name)}</option>`).join('')}</select></label>
+      <label>Choose a room<select name="id"></select></label>
+      <label>Room name<input name="name" required maxlength="100"></label>
+      <label>Capacity<input name="capacity" type="number" required min="1" max="100"></label>
+      <label>Default rate per person (BDT)<input name="price_per_person" type="number" required min="1" max="1000000"></label>
+      <label>Features (one per line)<textarea name="features" rows="3" maxlength="1200"></textarea></label>
+      <label><input name="published" type="checkbox" checked> Show this room</label>
+      <button class="button dark" type="submit">Save room</button></form>
+    <div class="actions" style="margin-top:26px"><button class="button ghost" id="back-owner">Back to dashboard</button></div></div>`);
+  const boatForm=$('#boat-editor'),roomForm=$('#room-editor');
+  const el=(form,name)=>form.elements.namedItem(name);
+  function fillBoat(){
+    const b=boats.find(item=>item.id===Number(el(boatForm,'id').value));
+    for(const key of ['name','tagline','description','departure_point','duration','highlights','theme','source_url','itinerary','inclusions','exclusions'])
+      el(boatForm,key).value=b?(key==='highlights'?b.highlights.replaceAll('|','\n'):b[key]||''):'';
+    if(!b)el(boatForm,'theme').value='blue';
+    el(boatForm,'published').checked=b?Boolean(b.published):true;
+  }
+  function fillRoom(){
+    const b=boats.find(item=>item.id===Number(el(roomForm,'boat_id').value));
+    el(roomForm,'id').innerHTML='<option value="">New room</option>'+(b?.rooms||[]).map(r=>`<option value="${r.id}">${escapeHTML(r.name)}</option>`).join('');
+    for(const key of ['name','capacity','price_per_person','features'])el(roomForm,key).value='';
+    el(roomForm,'published').checked=true;
+  }
+  function chooseRoom(){
+    const b=boats.find(item=>item.id===Number(el(roomForm,'boat_id').value));
+    const r=b?.rooms.find(item=>item.id===Number(el(roomForm,'id').value));
+    for(const key of ['name','capacity','price_per_person','features'])
+      el(roomForm,key).value=r?(key==='features'?r.features.replaceAll('|','\n'):r[key]):'';
+    el(roomForm,'published').checked=r?Boolean(r.published):true;
+  }
+  el(boatForm,'id').onchange=fillBoat;fillBoat();
+  el(roomForm,'boat_id').onchange=fillRoom;fillRoom();
+  el(roomForm,'id').onchange=chooseRoom;
+  if(selectedBoat&&boats.some(b=>b.id===selectedBoat)){
+    el(boatForm,'id').value=String(selectedBoat);fillBoat();
+    el(roomForm,'boat_id').value=String(selectedBoat);fillRoom();
+  }
+  boatForm.onsubmit=async e=>{
+    e.preventDefault();
+    const input={};
+    for(const key of ['name','tagline','description','departure_point','duration','highlights','theme','source_url','itinerary','inclusions','exclusions'])input[key]=el(boatForm,key).value;
+    if(el(boatForm,'id').value)input.id=Number(el(boatForm,'id').value);
+    input.published=el(boatForm,'published').checked;
+    try{const result=await api('/api/owner/boats',{method:'POST',body:JSON.stringify(input)});await refresh();manageListings(null,result.id);toast('Boat saved')}
+    catch(err){toast(err.message)}
+  };
+  roomForm.onsubmit=async e=>{
+    e.preventDefault();
+    const input={boat_id:Number(el(roomForm,'boat_id').value),name:el(roomForm,'name').value,
+      capacity:Number(el(roomForm,'capacity').value),price_per_person:Number(el(roomForm,'price_per_person').value),
+      features:el(roomForm,'features').value,published:el(roomForm,'published').checked};
+    if(el(roomForm,'id').value)input.id=Number(el(roomForm,'id').value);
+    try{await api('/api/owner/rooms',{method:'POST',body:JSON.stringify(input)});await refresh();manageListings(null,input.boat_id);toast('Room saved')}
+    catch(err){toast(err.message)}
+  };
+  $('#back-owner').onclick=owner;
 }
 async function offerStatus(id,phone=''){
   try{
@@ -136,28 +216,50 @@ async function owner(){
   const session=await api('/api/session');
   if(!session.admin){
     open(`<div class="modal-inner"><div class="section-kicker">OWNER ACCESS</div><h2>Welcome aboard.</h2><p class="muted">Prototype owner dashboard for inventory and offers.</p><form class="form" id="login-form"><label>Owner password<input name="password" type="password" required></label><button class="button dark">Open dashboard ↗</button></form></div>`);
-    $('#login-form').onsubmit=async e=>{e.preventDefault();const form=e.currentTarget;try{await loading(form.querySelector('button'),api('/api/login',{method:'POST',body:JSON.stringify({password:form.password.value})}));owner()}catch(err){toast(err.message)}};return;
+    $('#login-form').onsubmit=async e=>{e.preventDefault();const form=e.currentTarget;try{await loading(form.querySelector('button'),api('/api/login',{method:'POST',body:JSON.stringify({password:form.elements.namedItem('password').value})}));owner()}catch(err){toast(err.message)}};return;
   }
   const overview=await api('/api/owner/overview');
+  const ownerCatalog=(await api('/api/owner/catalog')).boats;
   open(`<div class="modal-inner"><div class="section-kicker">OWNER DASHBOARD · DEMO</div><h2>Trips & offers.</h2><p class="muted">Room blocks cover bookings made outside HaorBoard. Demo owner access is shared across sample boats.</p>
-  <form class="form" id="departure-form"><h3>Add a departure</h3><label>Boat<select name="boat">${catalog.boats.map(b=>`<option value="${b.id}">${escapeHTML(b.name)}</option>`).join('')}</select></label><label>Departure date<input name="date" type="date" required></label><button class="button dark">Add departure</button></form>
-  <form class="form" id="block-form"><h3>Block a room sold elsewhere</h3><label>Boat<select name="boat">${catalog.boats.map(b=>`<option value="${b.id}">${escapeHTML(b.name)}</option>`).join('')}</select></label><label>Departure<select name="departure"></select></label><label>Room<select name="room"></select></label><button class="button ghost">Block room</button></form>
+  <div class="actions"><button class="button ghost" id="manage-listings">Manage boats & rooms ↗</button></div>
+  <form class="form" id="departure-form"><h3>Add a departure</h3><label>Boat<select name="boat">${ownerCatalog.map(b=>`<option value="${b.id}">${escapeHTML(b.name)}</option>`).join('')}</select></label><label>Departure date<input name="date" type="date" required></label><button class="button dark">Add departure</button></form>
+  <form class="form" id="price-form"><h3>Set a dated room rate</h3><label>Boat<select name="boat">${ownerCatalog.map(b=>`<option value="${b.id}">${escapeHTML(b.name)}</option>`).join('')}</select></label><label>Departure<select name="departure"></select></label><label>Room<select name="room"></select></label><label>Rate per person (BDT)<input name="price" type="number" min="1" max="1000000" required></label><button class="button ghost">Save dated rate</button></form>
+  <form class="form" id="status-form"><h3>Open or close a departure</h3><label>Boat<select name="boat">${ownerCatalog.map(b=>`<option value="${b.id}">${escapeHTML(b.name)}</option>`).join('')}</select></label><label>Departure<select name="departure"></select></label><label>Status<select name="status"><option value="closed">Close sales</option><option value="open">Open sales</option></select></label><button class="button ghost">Update departure</button></form>
+  <form class="form" id="block-form"><h3>Block a room sold elsewhere</h3><label>Boat<select name="boat">${ownerCatalog.map(b=>`<option value="${b.id}">${escapeHTML(b.name)}</option>`).join('')}</select></label><label>Departure<select name="departure"></select></label><label>Room<select name="room"></select></label><button class="button ghost">Block room</button></form>
   <h3>Offers</h3><div class="owner-grid">${overview.offers.length?overview.offers.map(o=>`<div class="owner-item"><b>${escapeHTML(o.boat_name)} · ${escapeHTML(o.room_name)}</b> · ${fmt(o.departure_date)}<br>${escapeHTML(o.guest_name)} · ${escapeHTML(o.guest_phone)} · ${o.guest_count} guests<br>Offered ${money(o.proposed_amount)} · <b>${escapeHTML(o.status)}</b> ${o.final_amount?'· '+money(o.final_amount):''}<br><small>${escapeHTML(o.id)}</small>${['pending','countered'].includes(o.status)?`<div><button data-offer-action="accept" data-id="${o.id}">Accept</button><button data-offer-action="counter" data-id="${o.id}">Counter</button><button data-offer-action="decline" data-id="${o.id}">Decline</button></div>`:''}</div>`).join(''):'<div class="empty">No offers yet.</div>'}</div>
-  <h3>Bookings & external blocks</h3><div class="owner-grid">${overview.bookings.length?overview.bookings.map(b=>`<div class="owner-item"><b>${escapeHTML(b.boat_name)} · ${escapeHTML(b.room_name)}</b> · ${fmt(b.departure_date)}<br>${escapeHTML(b.guest_name)} · ${escapeHTML(b.guest_phone)}<br>${money(b.amount)} · ${escapeHTML(b.id)}</div>`).join(''):'<div class="empty">No bookings yet.</div>'}</div>
+  <h3>Bookings & external blocks</h3><div class="owner-grid">${overview.bookings.length?overview.bookings.map(b=>`<div class="owner-item"><b>${escapeHTML(b.boat_name)} · ${escapeHTML(b.room_name)}</b> · ${fmt(b.departure_date)}<br>${escapeHTML(b.guest_name)} · ${escapeHTML(b.guest_phone)}<br>${money(b.amount)} · ${escapeHTML(b.id)}${b.id.startsWith('BLOCK-')?`<div><button data-unblock="${escapeHTML(b.id)}">Reopen external block</button></div>`:''}</div>`).join(''):'<div class="empty">No bookings yet.</div>'}</div>
   <div class="actions" style="margin-top:26px"><button class="button ghost" id="owner-refresh">Refresh</button><button class="button ghost" id="owner-logout">Sign out</button></div></div>`);
-  const depForm=$('#departure-form'),blockForm=$('#block-form');
+  const depForm=$('#departure-form'),blockForm=$('#block-form'),priceForm=$('#price-form'),statusForm=$('#status-form');
+  $('#manage-listings').onclick=()=>manageListings(ownerCatalog);
   function fill(){
-    const boat=catalog.boats.find(b=>b.id===Number(blockForm.elements.namedItem('boat').value));
-    blockForm.elements.namedItem('departure').innerHTML=boat.departures.map(d=>`<option value="${d.id}">${fmt(d.departure_date)}</option>`).join('');
-    blockForm.elements.namedItem('room').innerHTML=boat.rooms.map(r=>`<option value="${r.id}">${escapeHTML(r.name)}</option>`).join('');
+    const boat=ownerCatalog.find(b=>b.id===Number(blockForm.elements.namedItem('boat').value));
+    blockForm.elements.namedItem('departure').innerHTML=(boat?.departures||[])
+      .filter(d=>d.status==='open'&&d.departure_date>=new Date().toISOString().slice(0,10))
+      .map(d=>`<option value="${d.id}">${fmt(d.departure_date)}</option>`).join('');
+    blockForm.elements.namedItem('room').innerHTML=(boat?.rooms||[]).filter(r=>r.published)
+      .map(r=>`<option value="${r.id}">${escapeHTML(r.name)}</option>`).join('');
   }
   blockForm.elements.namedItem('boat').onchange=fill;fill();
+  function fillOwner(form,includeRooms){
+    const boat=ownerCatalog.find(b=>b.id===Number(form.elements.namedItem('boat').value));
+    form.elements.namedItem('departure').innerHTML=(boat?.departures||[])
+      .filter(d=>d.departure_date>=new Date().toISOString().slice(0,10))
+      .map(d=>`<option value="${d.id}">${fmt(d.departure_date)} · ${escapeHTML(d.status)}</option>`).join('');
+    if(includeRooms)form.elements.namedItem('room').innerHTML=(boat?.rooms||[]).map(r=>`<option value="${r.id}">${escapeHTML(r.name)} · ${money(r.price_per_person)}/person</option>`).join('');
+  }
+  priceForm.elements.namedItem('boat').onchange=()=>fillOwner(priceForm,true);fillOwner(priceForm,true);
+  statusForm.elements.namedItem('boat').onchange=()=>fillOwner(statusForm,false);fillOwner(statusForm,false);
+  priceForm.onsubmit=async e=>{e.preventDefault();try{await api('/api/owner/prices',{method:'POST',body:JSON.stringify({departure_id:Number(priceForm.elements.namedItem('departure').value),room_id:Number(priceForm.elements.namedItem('room').value),price_per_person:Number(priceForm.elements.namedItem('price').value)})});await refresh();owner()}catch(err){toast(err.message)}};
+  statusForm.onsubmit=async e=>{e.preventDefault();try{await api('/api/owner/departures/status',{method:'POST',body:JSON.stringify({departure_id:Number(statusForm.elements.namedItem('departure').value),status:statusForm.elements.namedItem('status').value})});await refresh();owner()}catch(err){toast(err.message)}};
   depForm.onsubmit=async e=>{e.preventDefault();try{await api('/api/owner/departures',{method:'POST',body:JSON.stringify({boat_id:Number(depForm.elements.namedItem('boat').value),departure_date:depForm.elements.namedItem('date').value})});await refresh();owner()}catch(err){toast(err.message)}};
   blockForm.onsubmit=async e=>{e.preventDefault();try{await api('/api/owner/rooms/block',{method:'POST',body:JSON.stringify({departure_id:Number(blockForm.elements.namedItem('departure').value),room_id:Number(blockForm.elements.namedItem('room').value)})});await refresh();owner()}catch(err){toast(err.message)}};
   modalBody.querySelectorAll('[data-offer-action]').forEach(btn=>btn.onclick=async()=>{
     let amount;
     if(btn.dataset.offerAction==='counter'){amount=Number(prompt('Counteroffer total price (BDT)'));if(!Number.isSafeInteger(amount)||amount<1000)return}
     try{await api('/api/owner/offers/'+btn.dataset.id,{method:'POST',body:JSON.stringify({action:btn.dataset.offerAction,amount})});owner()}catch(err){toast(err.message)}
+  });
+  modalBody.querySelectorAll('[data-unblock]').forEach(btn=>btn.onclick=async()=>{
+    try{await api('/api/owner/rooms/unblock',{method:'POST',body:JSON.stringify({booking_id:btn.dataset.unblock})});await refresh();owner()}catch(err){toast(err.message)}
   });
   $('#owner-refresh').onclick=owner;
   $('#owner-logout').onclick=async()=>{await api('/api/logout',{method:'POST'});close()};

@@ -7,6 +7,7 @@ import { DatabaseSync } from 'node:sqlite';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = process.env.DATA_DIR || path.join(ROOT, 'data');
+const SEED_DEMO_DATA = process.env.SEED_DEMO_DATA !== 'false';
 fs.mkdirSync(DATA_DIR, { recursive: true });
 const db = new DatabaseSync(path.join(DATA_DIR, 'haorboard.sqlite'));
 db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
@@ -46,6 +47,12 @@ CREATE TABLE IF NOT EXISTS offers (
   status TEXT NOT NULL DEFAULT 'pending', expires_at INTEGER NOT NULL,
   created_at INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS departure_prices (
+  departure_id INTEGER NOT NULL REFERENCES departures(id),
+  room_id INTEGER NOT NULL REFERENCES rooms(id),
+  price_per_person INTEGER NOT NULL CHECK(price_per_person > 0),
+  PRIMARY KEY(departure_id,room_id)
+);
 CREATE UNIQUE INDEX IF NOT EXISTS one_active_hold ON holds(departure_id, room_id) WHERE status='active';
 `);
 // Add optional presentation fields without disturbing existing demo bookings.
@@ -59,8 +66,12 @@ for (const [name,type] of [
   if (!db.prepare('PRAGMA table_info(boats)').all().some(column=>column.name===name))
     db.exec(`ALTER TABLE boats ADD COLUMN ${name} ${type}`);
 }
+for (const table of ['boats','rooms']) {
+  if (!db.prepare(`PRAGMA table_info(${table})`).all().some(column=>column.name==='published'))
+    db.exec(`ALTER TABLE ${table} ADD COLUMN published INTEGER NOT NULL DEFAULT 1`);
+}
 
-if (!db.prepare('SELECT id FROM boats LIMIT 1').get()) {
+if (SEED_DEMO_DATA && !db.prepare('SELECT id FROM boats LIMIT 1').get()) {
   const addBoat = db.prepare('INSERT INTO boats (name,tagline,description,departure_point,duration,highlights,theme) VALUES (?,?,?,?,?,?,?)');
   const addRoom = db.prepare('INSERT INTO rooms (boat_id,name,capacity,price_per_person,features) VALUES (?,?,?,?,?)');
   const addDeparture = db.prepare('INSERT INTO departures (boat_id,departure_date,return_date) VALUES (?,?,?)');
@@ -88,7 +99,8 @@ if (!db.prepare('SELECT id FROM boats LIMIT 1').get()) {
 
 // An operator concept is added independently of the initial sample seed, so
 // an already-deployed SQLite database gains it without losing existing data.
-let nautilusId=db.prepare("SELECT id FROM boats WHERE showcase=1 AND source_url=?").get('https://www.bdcruise.com/nautilus/')?.id;
+if (SEED_DEMO_DATA) {
+let nautilusId=db.prepare('SELECT id FROM boats WHERE showcase=1 LIMIT 1').get()?.id;
 if (!nautilusId) {
   nautilusId=db.prepare(`INSERT INTO boats
     (name,tagline,description,departure_point,duration,highlights,theme,source_url,itinerary,inclusions,exclusions,showcase)
@@ -118,6 +130,7 @@ if (!db.prepare("SELECT id FROM departures WHERE boat_id=? AND departure_date>=d
     addDate.run(nautilusId,day.toISOString().slice(0,10),new Date(day.getTime()+86400000).toISOString().slice(0,10));
   }
 }
+}
 
 const statement = (sql,...params) => db.prepare(sql).get(...params);
 const rows = (sql,...params) => db.prepare(sql).all(...params);
@@ -137,10 +150,14 @@ function expire() {
 }
 function inventory(departureId,roomId) {
   const item=statement(`SELECT d.id departure_id,d.departure_date,d.return_date,d.status departure_status,
-    r.id room_id,r.boat_id,r.name room_name,r.capacity,r.price_per_person,b.name boat_name,b.departure_point
+    r.id room_id,r.boat_id,r.name room_name,r.capacity,
+    COALESCE(p.price_per_person,r.price_per_person) price_per_person,b.name boat_name,b.departure_point,
+    r.published room_published,b.published boat_published
     FROM departures d JOIN rooms r ON r.boat_id=d.boat_id JOIN boats b ON b.id=d.boat_id
+    LEFT JOIN departure_prices p ON p.departure_id=d.id AND p.room_id=r.id
     WHERE d.id=? AND r.id=?`,departureId,roomId);
-  if (!item || item.departure_status!=='open' || item.departure_date < new Date().toISOString().slice(0,10)) throw problem(404,'Room or departure unavailable');
+  if (!item || item.departure_status!=='open' || !item.room_published || !item.boat_published ||
+    item.departure_date < new Date().toISOString().slice(0,10)) throw problem(404,'Room or departure unavailable');
   return item;
 }
 function available(departureId,roomId) {
@@ -150,6 +167,11 @@ function available(departureId,roomId) {
 function problem(code,message) { const e=new Error(message); e.status=code; return e; }
 function requiredText(value,max=100) { return typeof value==='string' && value.trim().length>=2 && value.trim().length<=max ? value.trim() : null; }
 function positiveInt(value) { return Number.isSafeInteger(value) && value>0 ? value : null; }
+function optionalText(value,max=500) { return typeof value==='string' && value.trim().length<=max ? value.trim() : null; }
+function listText(value) {
+  const text=optionalText(value,1200);
+  return text===null?null:text.split(/[|\n]/).map(s=>s.trim()).filter(Boolean).join('|');
+}
 function secret() { return process.env.SESSION_SECRET || 'local-development-only-secret'; }
 function token() {
   const body=Buffer.from(JSON.stringify({exp:now()+12*3600000})).toString('base64url');
@@ -176,11 +198,12 @@ function send(res,status,data,headers={}) {
 }
 function catalog() {
   expire();
-  const boats=rows('SELECT * FROM boats ORDER BY showcase DESC,id').map(b=>({
+  const boats=rows('SELECT * FROM boats WHERE published=1 ORDER BY showcase DESC,id').map(b=>({
     ...b, highlights:b.highlights.split('|'),
-    rooms:rows('SELECT * FROM rooms WHERE boat_id=? ORDER BY capacity',b.id).map(r=>({...r,features:r.features.split('|')})),
+    rooms:rows('SELECT * FROM rooms WHERE boat_id=? AND published=1 ORDER BY capacity',b.id).map(r=>({...r,features:r.features.split('|')})),
     departures:rows("SELECT * FROM departures WHERE boat_id=? AND status='open' AND departure_date>=date('now') ORDER BY departure_date",b.id)
-      .map(d=>({...d,unavailable:rows(`SELECT room_id FROM bookings WHERE departure_id=? AND status='confirmed'
+      .map(d=>({...d,prices:Object.fromEntries(rows('SELECT room_id,price_per_person FROM departure_prices WHERE departure_id=?',d.id).map(p=>[p.room_id,p.price_per_person])),
+        unavailable:rows(`SELECT room_id FROM bookings WHERE departure_id=? AND status='confirmed'
         UNION SELECT room_id FROM holds WHERE departure_id=? AND status='active' AND expires_at>?`,d.id,d.id,now()).map(x=>x.room_id)}))
   }));
   return {boats,fee_percent:5,demo:true};
@@ -231,6 +254,8 @@ async function api(req,res,url) {
       expire();
       const hold=statement("SELECT * FROM holds WHERE id=? AND status='active'",input.hold_id);
       if (!hold||hold.expires_at<=now()) throw problem(409,'Checkout hold expired; select your room again');
+      const item=inventory(hold.departure_id,hold.room_id);
+      if (hold.guest_count>item.capacity) throw problem(409,'Room capacity changed during checkout');
       if (statement('SELECT id FROM bookings WHERE departure_id=? AND room_id=?',hold.departure_id,hold.room_id))
         throw problem(409,'Room already booked');
       const id=uid('HB');
@@ -274,6 +299,101 @@ async function api(req,res,url) {
     if (!o) throw problem(404,'Offer not found');
     return send(res,200,{id:o.id,departure_id:o.departure_id,room_id:o.room_id,guest_count:o.guest_count,
       proposed_amount:o.proposed_amount,final_amount:o.final_amount,status:o.status,expires_at:o.expires_at});
+  }
+  if (req.method==='GET' && route==='/api/owner/catalog') {
+    requireAdmin(req);
+    return send(res,200,{boats:rows('SELECT * FROM boats ORDER BY showcase DESC,id').map(b=>({
+      ...b,
+      rooms:rows('SELECT * FROM rooms WHERE boat_id=? ORDER BY id',b.id),
+      departures:rows('SELECT * FROM departures WHERE boat_id=? ORDER BY departure_date DESC LIMIT 60',b.id),
+      prices:rows(`SELECT p.* FROM departure_prices p JOIN departures d ON d.id=p.departure_id
+        WHERE d.boat_id=?`,b.id)
+    }))});
+  }
+  if (req.method==='POST' && route==='/api/owner/boats') {
+    requireAdmin(req); const input=await body(req);
+    const id=input.id===undefined?null:positiveInt(input.id);
+    const name=requiredText(input.name,100),tagline=requiredText(input.tagline,180),
+      description=requiredText(input.description,1200),departurePoint=requiredText(input.departure_point,180),
+      duration=requiredText(input.duration,100),highlights=listText(input.highlights),
+      itinerary=optionalText(input.itinerary,2000),inclusions=optionalText(input.inclusions,2000),
+      exclusions=optionalText(input.exclusions,2000);
+    if (!name||!tagline||!description||!departurePoint||!duration||!highlights||
+      itinerary===null||inclusions===null||exclusions===null) throw problem(400,'Complete the boat details');
+    const theme=['blue','green','gold'].includes(input.theme)?input.theme:'blue';
+    const published=input.published===false?0:1;
+    let sourceUrl=optionalText(input.source_url,400);
+    if (sourceUrl===null) throw problem(400,'Invalid source URL');
+    if (sourceUrl) {
+      try { if (!['https:','http:'].includes(new URL(sourceUrl).protocol)) throw Error(); }
+      catch { throw problem(400,'Source URL must use HTTP or HTTPS'); }
+    }
+    if (id && !statement('SELECT id FROM boats WHERE id=?',id)) throw problem(404,'Boat not found');
+    if (id) {
+      db.prepare(`UPDATE boats SET name=?,tagline=?,description=?,departure_point=?,duration=?,highlights=?,
+        theme=?,source_url=?,itinerary=?,inclusions=?,exclusions=?,published=? WHERE id=?`)
+        .run(name,tagline,description,departurePoint,duration,highlights,theme,sourceUrl,itinerary,inclusions,exclusions,published,id);
+      return send(res,200,{id});
+    }
+    const result=db.prepare(`INSERT INTO boats
+      (name,tagline,description,departure_point,duration,highlights,theme,source_url,itinerary,inclusions,exclusions,published)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`)
+      .run(name,tagline,description,departurePoint,duration,highlights,theme,sourceUrl,itinerary,inclusions,exclusions,published);
+    return send(res,201,{id:Number(result.lastInsertRowid)});
+  }
+  if (req.method==='POST' && route==='/api/owner/rooms') {
+    requireAdmin(req); const input=await body(req);
+    const boatId=positiveInt(input.boat_id),id=input.id===undefined?null:positiveInt(input.id),
+      name=requiredText(input.name,100),capacity=positiveInt(input.capacity),
+      price=positiveInt(input.price_per_person),features=listText(input.features);
+    if (!boatId||!statement('SELECT id FROM boats WHERE id=?',boatId)||!name||!capacity||capacity>100||
+      !price||price>1000000||features===null) throw problem(400,'Enter a valid room, capacity and price');
+    const published=input.published===false?0:1;
+    if (id) {
+      const old=statement('SELECT * FROM rooms WHERE id=? AND boat_id=?',id,boatId);
+      if (!old) throw problem(404,'Room not found');
+      if (statement(`SELECT id FROM bookings WHERE room_id=? AND guest_count>? AND status='confirmed' LIMIT 1`,id,capacity) ||
+        statement(`SELECT id FROM holds WHERE room_id=? AND guest_count>? AND status='active' AND expires_at>? LIMIT 1`,id,capacity,now()))
+        throw problem(409,'Capacity cannot fall below a booking or active checkout');
+      db.prepare('UPDATE rooms SET name=?,capacity=?,price_per_person=?,features=?,published=? WHERE id=?')
+        .run(name,capacity,price,features,published,id);
+      return send(res,200,{id});
+    }
+    const result=db.prepare('INSERT INTO rooms (boat_id,name,capacity,price_per_person,features,published) VALUES (?,?,?,?,?,?)')
+      .run(boatId,name,capacity,price,features,published);
+    return send(res,201,{id:Number(result.lastInsertRowid)});
+  }
+  if (req.method==='POST' && route==='/api/owner/prices') {
+    requireAdmin(req); const input=await body(req);
+    const departureId=positiveInt(input.departure_id),roomId=positiveInt(input.room_id),
+      price=positiveInt(input.price_per_person);
+    if (!departureId||!roomId||!price||price>1000000||
+      !statement('SELECT id FROM departures WHERE id=? AND departure_date>=date(\'now\')',departureId) ||
+      !statement('SELECT r.id FROM rooms r JOIN departures d ON d.boat_id=r.boat_id WHERE d.id=? AND r.id=?',departureId,roomId))
+      throw problem(400,'Choose a future departure, its room and a valid rate');
+    db.prepare(`INSERT INTO departure_prices(departure_id,room_id,price_per_person) VALUES (?,?,?)
+      ON CONFLICT(departure_id,room_id) DO UPDATE SET price_per_person=excluded.price_per_person`)
+      .run(departureId,roomId,price);
+    return send(res,200,{departure_id:departureId,room_id:roomId,price_per_person:price});
+  }
+  if (req.method==='POST' && route==='/api/owner/departures/status') {
+    requireAdmin(req); const input=await body(req);
+    const id=positiveInt(input.departure_id),status=input.status;
+    if (!id||!['open','closed'].includes(status)) throw problem(400,'Choose a departure and status');
+    const departure=statement('SELECT * FROM departures WHERE id=?',id);
+    if (!departure) throw problem(404,'Departure not found');
+    if (status==='open'&&departure.departure_date<new Date().toISOString().slice(0,10))
+      throw problem(409,'Past departures cannot be opened');
+    db.prepare('UPDATE departures SET status=? WHERE id=?').run(status,id);
+    return send(res,200,{id,status});
+  }
+  if (req.method==='POST' && route==='/api/owner/rooms/unblock') {
+    requireAdmin(req); const input=await body(req);
+    const id=requiredText(input.booking_id,80);
+    if (!id||!id.startsWith('BLOCK-')) throw problem(400,'Choose an external room block');
+    const result=db.prepare("DELETE FROM bookings WHERE id=? AND amount=0 AND guest_name='External booking'").run(id);
+    if (!result.changes) throw problem(404,'External room block not found');
+    return send(res,200,{id,unblocked:true});
   }
   if (req.method==='POST' && route==='/api/owner/departures') {
     requireAdmin(req); const input=await body(req);

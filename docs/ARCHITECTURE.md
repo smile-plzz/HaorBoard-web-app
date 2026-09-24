@@ -15,10 +15,11 @@ Neel Tara, Jolpoth and Shonar Nouka are **invented sample boats**. Nautilus is a
 
 ## Inventory and price
 
-- A `boat` has rooms and dated departures. A `room` has capacity and per-person price. Listed total = capacity × rate.
+- A `boat` has rooms and dated departures. A `room` has capacity and default per-person price. `departure_prices` can override a room's rate for a specific departure. Listed total = capacity × effective rate; the rate is fixed in a hold when checkout starts.
 - A confirmed booking or active checkout hold claims one room for one departure. An owner can block an external sale; the prototype records that as a zero-value booking.
 - An offer stores proposed/final **total** and guest count. It does not create a hold or reduce room privacy.
-- Current schema does not support date-specific room rates, cabin-specific policies, whole-boat charter, multiple rooms in one checkout, or a real route/meal catalog. Model those before onboarding owners.
+- Owner edits can publish or hide a boat/room, close or reopen departures, and block/unblock external sales. Checkout rechecks that the room and departure are still open.
+- Current schema does not support cabin-specific policies, whole-boat charter, multiple rooms in one checkout, or a structured route/meal catalog. Model those before onboarding owners.
 
 ## Booking state
 
@@ -64,8 +65,10 @@ Write endpoints accept JSON; amounts are integer BDT. Owner endpoints require a 
 | POST / GET | `/api/offers`, `/api/offers/:id` | Propose and inspect offer |
 | POST | `/api/offers/:id/accept` | Accept counteroffer |
 | POST / GET | `/api/login`, `/api/logout`, `/api/session` | Demo owner session |
-| GET | `/api/owner/overview` | Offers and bookings |
-| POST | `/api/owner/departures`, `/api/owner/rooms/block`, `/api/owner/offers/:id` | Manage dates, external sales and offers |
+| GET | `/api/owner/overview`, `/api/owner/catalog` | Offers, bookings and editable catalog |
+| POST | `/api/owner/boats`, `/api/owner/rooms`, `/api/owner/prices` | Create/edit listings and dated rates |
+| POST | `/api/owner/departures`, `/api/owner/departures/status` | Add dates; open/close sales |
+| POST | `/api/owner/rooms/block`, `/api/owner/rooms/unblock`, `/api/owner/offers/:id` | External sales and offers |
 
 ## Known limitations
 
@@ -74,5 +77,6 @@ Write endpoints accept JSON; amounts are integer BDT. Owner endpoints require a 
 - Public booking lookup uses an unguessable ID, not a customer account. Off-platform sales require manual blocking.
 - CSS artwork replaces verified photos. Safety equipment, policies, route permissions and operator identity are not verified.
 - SQLite on one Render disk cannot scale horizontally. A shared datastore and migration will be needed later.
+- `SEED_DEMO_DATA=false` disables sample seeding on a fresh database but does not delete samples already stored. The owner dashboard is still a shared demo account, not tenant isolation.
 
 Production design needs owner/customer accounts, per-departure rates, provider-supported payments and payouts, refunds, immutable policy snapshots, trip-change notices, support, data protection and backups.
