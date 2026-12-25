@@ -135,7 +135,7 @@ ${paragraph(room.description)}
 ${chipList(room.features)}
 <div><h4>Room prices</h4>${room.prices.length
       ? priceRows(room.prices.map(price => ({ price, what: tripName(price.trip_id) || 'Room price' })))
-      : html`<p>${priceTag(null, { emptyText: 'No price is listed for this room' })}</p>`}
+      : html`<p>${priceTag(null, { emptyText: 'No separate price for this room. See the price summary, or ask the operator' })}</p>`}
 ${exampleCalculation(room)}</div>
 </article>`)}</div>`
     : note('The operator has not added room details yet. Ask about cabins and sleeping arrangements.'));

@@ -73,7 +73,7 @@ export async function listing(page, { params: [id], refresh }) {
       reason: { title: 'Do not approve this listing?', message: 'Say what the operator needs to fix.', confirmText: 'Do not approve' },
       done: 'Listing not approved'
     }),
-    ['published', 'pending', 'draft'].includes(status) && action('Suspend', 'btn--danger', 'suspend', {
+    status !== 'suspended' && action('Suspend', 'btn--danger', 'suspend', {
       reason: { title: 'Suspend this listing?', message: 'Travellers stop seeing it until you reinstate it.', confirmText: 'Suspend listing' },
       done: 'Listing suspended'
     }),

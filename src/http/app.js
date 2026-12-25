@@ -91,8 +91,12 @@ function createContext(app, req, res, url, params) {
     app, req, res, url, params,
     db: app.db, config: app.config, storage: app.storage, limiter: app.limiter,
     query: url.searchParams,
-    /** Client address. Behind Render's proxy the last forwarded entry is the one the proxy saw. */
-    ip: (app.config.isProduction && forwarded.at(-1)) || req.socket.remoteAddress || '',
+    /**
+     * Client address. Render serves through Cloudflare, which sets CF-Connecting-IP itself and
+     * overwrites whatever a client sent. The forwarded list is only a fallback: its last entry may
+     * be a shared proxy, and its first is chosen by the client.
+     */
+    ip: (app.config.isProduction && (req.headers['cf-connecting-ip'] || forwarded.at(-1))) || req.socket.remoteAddress || '',
     baseUrl: app.config.publicBaseUrl || `${app.config.isProduction ? 'https' : 'http'}://${req.headers.host}`,
     get user() {
       if (user === undefined) user = userFromRequest(app.db, req);

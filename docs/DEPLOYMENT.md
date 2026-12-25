@@ -33,6 +33,13 @@ up before operators upload: photographs already on the disk are not moved automa
 `main` deploys the live site. To preview, create a second Render web service from this branch with its own disk and
 settings, and set `SEED_DEMO_DATA=true`.
 
+## Client addresses
+
+Rate limits and view counts use `CF-Connecting-IP`, which Cloudflare (in front of Render) sets. On a host without
+Cloudflare that header can be forged by clients, so change `ip` in `src/http/app.js` first. This has not been
+confirmed on a running deployment: after the first deploy, check that ten wrong passwords for one number lock that
+number only, and that another network can still sign in.
+
 ## Smoke checks
 
 1. `/api/health` returns `{"ok":true}`.

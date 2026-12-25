@@ -50,12 +50,15 @@ Handlers are registered in `register(router)` and receive `ctx` (see `src/http/a
 | operator | restore | archived | `draft` |
 | admin | approve | pending | `published` (sets `approved_at`, clears `edited_after_review`) |
 | admin | reject (reason required) | pending | `rejected` (clears `approved_at`) |
-| admin | suspend (reason required) | published, pending, draft | `suspended` |
+| admin | suspend (reason required) | any except suspended | `suspended` |
 | admin | reinstate | suspended | `draft` (clears `approved_at`, so it is reviewed again) |
 
 Submitting requires: name, description, location, at least one contact number on the operator profile.
 Changing a listing that has `approved_at` (its details, rooms, trips, prices, schedules or photos) sets
-`edited_after_review=1`. Admins see those listings and can `mark_reviewed`.
+`edited_after_review=1`. Admins see those listings and can `mark_reviewed`. So does changing a public profile
+field (business name, description, contact numbers, operating location). A `pending` or `published` listing cannot
+have its description or location emptied, and its operator must keep at least one contact number.
+One operator's photographs are limited to 100 MB in total.
 
 ## Prices
 

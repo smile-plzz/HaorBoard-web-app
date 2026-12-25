@@ -259,6 +259,13 @@ export function createBoat(db, operatorId, body) {
 export function updateBoat(db, boat, body) {
   const values = validate(body, BOAT_RULES, { partial: true });
   if (!Object.keys(values).length) return;
+  // A listing that is public, or waiting to be, cannot lose what it needed to be submitted.
+  if (['pending', 'published'].includes(boat.listing_status)) {
+    const emptied = ['description', 'location'].filter(name => values[name] === '');
+    if (emptied.length) {
+      throw invalid(Object.fromEntries(emptied.map(name => [name, 'Required while the listing is public or in review'])));
+    }
+  }
   transaction(db, () => {
     const { columns, facilityIds } = boatColumns(db, values);
     update(db, 'boats', boat.id, columns);

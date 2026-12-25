@@ -1,7 +1,10 @@
 // How accounts and operator profiles are shown, plus self-registration and profile changes.
 import { HttpError } from '../http/errors.js';
 import { transaction } from '../db/index.js';
-import { email, phone, text, validate } from './validation.js';
+import { email, invalid, phone, text, validate } from './validation.js';
+
+// Profile fields travellers can see on a listing. Changing one is a change to every listing.
+const PUBLIC_FIELDS = ['business_name', 'description', 'contact_phone', 'whatsapp', 'operating_location'];
 
 export const PROFILE_RULES = {
   name: text(80, { required: true, min: 2 }),
@@ -42,6 +45,19 @@ export function updateProfile(db, userId, body) {
   transaction(db, () => {
     const now = Date.now();
     if (emailTaken(db, columns.email, userId)) throw conflict({ email: 'This email is already in use' });
+    const before = db.prepare('SELECT * FROM operators WHERE user_id=?').get(userId);
+    const after = { ...before, ...columns };
+    const live = before && db.prepare(`SELECT 1 FROM boats WHERE operator_id=? AND listing_status IN ('pending','published')`)
+      .get(before.id);
+    if (live && !after.contact_phone && !after.whatsapp) {
+      throw invalid({ contact_phone: 'Keep a phone or WhatsApp number while a listing is public or in review' });
+    }
+    if (before && PUBLIC_FIELDS.some(field => after[field] !== before[field])) {
+      // Same rule as editing the listing itself: flag what was approved, and make a reviewer look again.
+      db.prepare(`UPDATE boats SET updated_at=?,
+        edited_after_review=CASE WHEN approved_at IS NULL THEN edited_after_review ELSE 1 END WHERE operator_id=?`)
+        .run(now, before.id);
+    }
     if (name !== undefined) db.prepare('UPDATE users SET name=?,updated_at=? WHERE id=?').run(name, now, userId);
     if (columns.email !== undefined) {
       db.prepare('UPDATE users SET email=?,updated_at=? WHERE id=?').run(columns.email || null, now, userId);

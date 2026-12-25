@@ -7,6 +7,8 @@ import { flag, invalid, reference, text, validate } from './validation.js';
 export const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
 export const MAX_BOAT_PHOTOS = 30;
 export const MAX_ROOM_PHOTOS = 10;
+/** All photos of one operator together, so one account cannot fill the disk. */
+export const MAX_OPERATOR_BYTES = 100 * 1024 * 1024;
 
 const startsWith = (buffer, bytes, at = 0) => bytes.every((byte, i) => buffer[at + i] === byte);
 const ascii = value => [...value].map(c => c.charCodeAt(0));
@@ -42,6 +44,14 @@ function checkSpace(db, boatId, roomId) {
   }
 }
 
+function checkQuota(db, boatId, adding) {
+  const { total } = db.prepare(`SELECT COALESCE(SUM(m.bytes),0) AS total FROM media m JOIN boats b ON b.id=m.boat_id
+    WHERE b.operator_id=(SELECT operator_id FROM boats WHERE id=?)`).get(boatId);
+  if (total + adding > MAX_OPERATOR_BYTES) {
+    throw new HttpError(409, 'Your photo space is full. Delete some photos to add more.');
+  }
+}
+
 /**
  * Stores one raw image. `read(limit)` returns the request body. Calls `save` for the database
  * changes that must happen together with the new row.
@@ -61,6 +71,7 @@ export async function addPhoto(app, boatId, { req, query, read, save }) {
     throw error.status === 413 ? new HttpError(413, 'Photos must be 5 MB or smaller') : error;
   });
   if (!type.matches(buffer)) throw new HttpError(415, `The file is not a ${type.ext.toUpperCase()} image`);
+  checkQuota(db, boatId, buffer.length);
   const key = `${crypto.randomBytes(16).toString('hex')}.${type.ext}`;
   try {
     await storage.put(key, buffer, mime);
@@ -75,6 +86,7 @@ export async function addPhoto(app, boatId, { req, query, read, save }) {
     const id = transaction(db, () => {
       checkRoom(db, boatId, roomId);
       checkSpace(db, boatId, roomId);
+      checkQuota(db, boatId, buffer.length);
       const { next } = db.prepare(`SELECT COALESCE(MAX(sort_order),-1)+1 AS next FROM media
         WHERE boat_id=? AND room_id IS ?`).get(boatId, roomId);
       const row = db.prepare(`INSERT INTO media (boat_id,room_id,storage_key,content_type,bytes,caption,sort_order,created_at)

@@ -206,7 +206,7 @@ test('the listing state table is enforced for every status and action', async ()
     admin: {
       approve: { pending: 'published' },
       reject: { pending: 'rejected' },
-      suspend: { published: 'suspended', pending: 'suspended', draft: 'suspended' },
+      suspend: { published: 'suspended', pending: 'suspended', draft: 'suspended', rejected: 'suspended', archived: 'suspended' },
       reinstate: { suspended: 'draft' }
     }
   };

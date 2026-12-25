@@ -16,7 +16,7 @@ const notFound = () => new HttpError(404, 'Not found');
 const DECISIONS = {
   approve: { from: ['pending'], set: now => ({ listing_status: 'published', approved_at: now, edited_after_review: 0, status_reason: '' }) },
   reject: { from: ['pending'], reason: true, set: () => ({ listing_status: 'rejected', approved_at: null, edited_after_review: 0 }) },
-  suspend: { from: ['published', 'pending', 'draft'], reason: true, set: () => ({ listing_status: 'suspended' }) },
+  suspend: { from: ['published', 'pending', 'draft', 'rejected', 'archived'], reason: true, set: () => ({ listing_status: 'suspended' }) },
   reinstate: { from: ['suspended'], set: () => ({ listing_status: 'draft', approved_at: null, edited_after_review: 0, status_reason: '' }) },
   mark_reviewed: { set: () => ({ edited_after_review: 0 }) },
   feature: { set: () => ({ featured: 1 }) },
