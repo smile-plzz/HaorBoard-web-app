@@ -54,7 +54,7 @@ T1, then T2 + T3 + T4 together, then T5 + T6 together, then T7, then T8.
 ## Open before launch
 
 - Confirm the Render service has a paid instance with a disk, and set `ADMIN_PHONE`.
-- Preview deployment not done: it needs the branch pushed and a Render service (steps in `docs/DEPLOYMENT.md`).
+- Preview deployment not done: the branch is on GitHub; a Render service is still needed (`docs/DEPLOYMENT.md`).
   Nothing has run on Render, on a real phone, in Safari or Firefox, or with a screen reader. The browser check also
   passed locally with `NODE_ENV=production`.
 - After first deploy, check that rate limits apply per visitor (`docs/DEPLOYMENT.md`).
