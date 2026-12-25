@@ -37,20 +37,29 @@ function securityHeaders(config) {
   };
 }
 
+// An oversized body is read and thrown away up to this size, so the client can finish
+// sending and receive the 413 instead of a reset connection.
+const DRAIN_LIMIT = 16 * 1024 * 1024;
+
 function readBody(req, limit) {
   return new Promise((resolve, reject) => {
+    const tooBig = () => new HttpError(413, 'Request is too large');
+    const declared = Number(req.headers['content-length']);
+    if (declared > DRAIN_LIMIT) return reject(tooBig());
     const chunks = [];
     let size = 0;
-    let done = false;
-    const tooBig = () => { done = true; reject(new HttpError(413, 'Request is too large')); req.resume(); };
-    if (Number(req.headers['content-length']) > limit) return tooBig();
+    let over = declared > limit;
     req.on('data', chunk => {
-      if (done) return;
       size += chunk.length;
-      if (size > limit) return tooBig();
-      chunks.push(chunk);
+      if (size > limit) over = true;
+      if (over) chunks.length = 0;
+      else chunks.push(chunk);
+      if (size > DRAIN_LIMIT) {
+        req.pause();
+        reject(tooBig());
+      }
     });
-    req.on('end', () => { if (!done) resolve(Buffer.concat(chunks)); });
+    req.on('end', () => (over ? reject(tooBig()) : resolve(Buffer.concat(chunks))));
     req.on('error', reject);
   });
 }
