@@ -39,7 +39,7 @@ export function register(router) {
   });
 
   router.get('/operator/preview/:id', ctx => {
-    if (!ctx.user) return ctx.redirect('/login');
+    if (!ctx.user || ctx.user.must_change_password) return ctx.redirect('/login');
     const id = /^[1-9]\d{0,11}$/.test(ctx.params.id) ? Number(ctx.params.id) : null;
     // Someone else's boat looks exactly like a missing one.
     if (!id || !isOwnerOrAdmin(ctx, id)) throw notFound();

@@ -44,7 +44,7 @@ export async function listing(page, { params: [id], refresh }) {
   const status = boat.listing_status;
 
   async function decide(button, action, { confirm, reason, done }) {
-    const body = { action };
+    const body = { action, seen_updated_at: boat.updated_at };
     if (reason) {
       const text = await promptDialog({ ...reason, label: 'Reason (the operator will read this)', danger: true, maxLength: 500 });
       if (text === null) return;

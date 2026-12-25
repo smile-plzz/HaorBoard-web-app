@@ -34,6 +34,8 @@ Handlers are registered in `register(router)` and receive `ctx` (see `src/http/a
   operator's id**. A record that is missing or belongs to someone else is `404`, never `403`.
 - Admin routes call `ctx.requireRole('admin')`. Every admin change writes an `admin_actions` row.
 - A suspended user has no sessions, cannot sign in, and none of their listings are public.
+- The session is checked again after a request body has arrived. A temporary password opens nothing but the
+  password change.
 - A listing is public only when `listing_status='published'` and its operator's user is absent (demo) or active.
 
 ## Listing states
@@ -152,7 +154,7 @@ highlights, child_policy, extra_guest_policy, cancellation_policy, source_url, t
 | GET `/api/admin/overview` | `{ pending, published, suspended, edited, operators, users, new_operators_7d }` |
 | GET `/api/admin/listings?status=&edited=1&q=&page=` | `{ items: [{id,slug,name,listing_status,status_reason,edited_after_review,featured,is_demo,operator_id,operator_name,user_id,updated_at,submitted_at}], total, page, pages }` |
 | GET `/api/admin/listings/:id` | full operator-style record plus `operator` |
-| POST `/api/admin/listings/:id/decision` | `{ action: 'approve'\|'reject'\|'suspend'\|'reinstate'\|'mark_reviewed'\|'feature'\|'unfeature', reason? }` |
+| POST `/api/admin/listings/:id/decision` | `{ action: 'approve'\|'reject'\|'suspend'\|'reinstate'\|'mark_reviewed'\|'feature'\|'unfeature', reason?, seen_updated_at? }`. `seen_updated_at` is the `updated_at` of the record the administrator read; `approve` and `mark_reviewed` answer 409 `listing_changed` when the listing has changed since |
 | GET `/api/admin/users?q=&page=` | operator directory: `{ items: [{id,name,phone,email,role,status,created_at,business_name,operating_location,address,boats}], total, page, pages }` |
 | POST `/api/admin/users/:id/status` | `{ status: 'active'\|'suspended', reason? }`; not on yourself or another admin |
 | POST `/api/admin/users/:id/reset-password` | `{ temporary_password }` shown once; forces a change at next sign-in |

@@ -81,6 +81,12 @@ function sendFile(req, res, file, cache) {
 function createContext(app, req, res, url, params) {
   let user;
   const forwarded = String(req.headers['x-forwarded-for'] || '').split(',').map(s => s.trim()).filter(Boolean);
+  // A body can arrive long after the headers. An account signed out, reset or suspended meanwhile must not act.
+  const body = async limit => {
+    const buffer = await readBody(req, limit);
+    if (user && !userFromRequest(app.db, req)) throw new HttpError(401, 'Sign in to continue');
+    return buffer;
+  };
   const ctx = {
     app, req, res, url, params,
     db: app.db, config: app.config, storage: app.storage, limiter: app.limiter,
@@ -107,7 +113,7 @@ function createContext(app, req, res, url, params) {
       return ctx.user;
     },
     async json(limit = 64 * 1024) {
-      const buffer = await readBody(req, limit);
+      const buffer = await body(limit);
       if (!buffer.length) return {};
       if (!String(req.headers['content-type'] || '').startsWith('application/json')) {
         throw new HttpError(415, 'Send JSON');
@@ -117,7 +123,7 @@ function createContext(app, req, res, url, params) {
       if (!value || typeof value !== 'object' || Array.isArray(value)) throw new HttpError(400, 'Invalid JSON');
       return value;
     },
-    raw: limit => readBody(req, limit),
+    raw: body,
     send(status, data, headers = {}) {
       const body = status === 204 ? '' : JSON.stringify(data);
       res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...headers });

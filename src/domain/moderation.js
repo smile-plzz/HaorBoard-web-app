@@ -5,7 +5,7 @@ import { transaction } from '../db/index.js';
 import { hashPassword } from '../auth/password.js';
 import { destroyUserSessions } from '../auth/session.js';
 import { boatRecord } from './boats.js';
-import { choice, invalid, likePattern, pageNumber, text, validate } from './validation.js';
+import { choice, integer, invalid, likePattern, pageNumber, text, validate } from './validation.js';
 
 const PER_PAGE = 20;
 const AUDIT_PER_PAGE = 30;
@@ -24,6 +24,9 @@ const DECISIONS = {
 };
 
 const REASON = text(500, { multiline: true });
+const SEEN = integer(0, Number.MAX_SAFE_INTEGER);
+/** Decisions that vouch for the content, so they must be about the content as it is now. */
+const VOUCHES = ['approve', 'mark_reviewed'];
 
 function logAction(db, adminId, action, entityType, entityId, detail = '') {
   db.prepare('INSERT INTO admin_actions (admin_id,action,entity_type,entity_id,detail,created_at) VALUES (?,?,?,?,?,?)')
@@ -89,16 +92,20 @@ export function adminListing(app, boatId) {
 
 export function decide(db, adminId, boatId, body) {
   const { action } = validate(body, { action: choice(Object.keys(DECISIONS), { required: true }) });
-  const { reason } = validate(body, { reason: REASON });
+  const { reason, seen_updated_at: seen } = validate(body, { reason: REASON, seen_updated_at: SEEN });
   const decision = DECISIONS[action];
   return transaction(db, () => {
-    const boat = db.prepare('SELECT listing_status FROM boats WHERE id=?').get(boatId);
+    const boat = db.prepare('SELECT listing_status,updated_at FROM boats WHERE id=?').get(boatId);
     if (!boat) throw notFound();
     if (decision.from && !decision.from.includes(boat.listing_status)) {
       throw new HttpError(409, `A ${boat.listing_status} listing cannot be given that decision`,
         { code: 'invalid_transition' });
     }
     if (decision.reason && !reason) throw invalid({ reason: 'Give a reason the operator can act on' });
+    if (seen !== null && seen !== boat.updated_at && VOUCHES.includes(action)) {
+      throw new HttpError(409, 'The operator changed this listing while you were reading it. Check it again.',
+        { code: 'listing_changed' });
+    }
     const now = Date.now();
     const values = decision.set(now);
     if (decision.reason) values.status_reason = reason;

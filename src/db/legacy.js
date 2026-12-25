@@ -53,7 +53,9 @@ export function copyLegacy(db, { isProduction }) {
     // have no owner or contact details yet, so they wait as drafts.
     const status = demo && !isProduction && boat.published !== 0 ? 'published' : 'draft';
     let slug = slugify(boat.name) || `boat-${boat.id}`;
-    if (db.prepare('SELECT 1 FROM boats WHERE slug=?').get(slug)) slug += `-${boat.id}`;
+    const base = slug;
+    const taken = db.prepare('SELECT 1 FROM boats WHERE slug=?');
+    for (let n = boat.id; taken.get(slug); n++) slug = `${base}-${n}`;
     const highlights = split(boat.highlights);
     db.prepare(`INSERT INTO boats (id,operator_id,slug,name,tagline,description,location,highlights,
       source_url,theme,is_demo,listing_status,approved_at,created_at,updated_at)

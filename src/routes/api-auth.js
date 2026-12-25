@@ -80,8 +80,11 @@ export function register(router) {
     const user = ctx.db.prepare('SELECT * FROM users WHERE phone=?').get(number);
     const correct = given.length <= 200 && await verifyPassword(given, user?.password_hash ?? await decoyHash());
     if (!user || !correct) throw new HttpError(401, 'Phone number or password is wrong');
-    if (user.status !== 'active') throw new HttpError(403, 'This account is suspended');
-    ctx.send(200, account(ctx.db, user), signIn(ctx, user.id));
+    // Checking a password takes a moment; a reset or suspension may have happened meanwhile.
+    const latest = userById(ctx.db, user.id);
+    if (latest.password_hash !== user.password_hash) throw new HttpError(401, 'Phone number or password is wrong');
+    if (latest.status !== 'active') throw new HttpError(403, 'This account is suspended');
+    ctx.send(200, account(ctx.db, latest), signIn(ctx, latest.id));
   });
 
   router.post('/api/auth/logout', ctx => {
@@ -109,8 +112,10 @@ export function register(router) {
     }
     if (next === current) throw invalid({ new_password: 'Choose a different password' });
     const hash = await hashPassword(next);
-    ctx.db.prepare('UPDATE users SET password_hash=?,must_change_password=0,updated_at=? WHERE id=?')
-      .run(hash, Date.now(), userId);
+    // Matching the old hash means a reset made while we were hashing is never overwritten.
+    const { changes } = ctx.db.prepare(`UPDATE users SET password_hash=?,must_change_password=0,updated_at=?
+      WHERE id=? AND password_hash=?`).run(hash, Date.now(), userId, stored);
+    if (!changes) throw new HttpError(401, 'Your password was changed elsewhere. Sign in again.');
     destroyUserSessions(ctx.db, userId);
     ctx.send(204, null, signIn(ctx, userId));
   });
