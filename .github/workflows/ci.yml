@@ -1,4 +1,4 @@
-name: Verify prototype
+name: Verify
 
 on:
   push:
@@ -13,6 +13,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version-file: .node-version
-      - run: node --check server.js
-      - run: node --check public/app.js
+      - name: Syntax check
+        run: for f in server.js $(find src public scripts -name '*.js'); do node --check "$f"; done
       - run: npm test

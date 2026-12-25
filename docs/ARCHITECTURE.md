@@ -1,82 +1,41 @@
-# Architecture and booking rules
+# Architecture
 
-## Why this implementation
+One Node.js service with SQLite. No framework, no npm packages, no build step.
 
-The prototype is one Node.js service with static HTML/CSS/JavaScript and SQLite. Node's built-in HTTP, crypto and SQLite modules avoid runtime packages. SQLite's `BEGIN IMMEDIATE` transaction keeps the inventory claim small enough to inspect. This is suitable for a **single-instance demo**, not a final multi-operator payments system.
-
-| File | Responsibility |
-| --- | --- |
-| `public/index.html`, `styles.css`, `app.js` | Discovery, room selection, simulated checkout, offers and owner interface |
-| `server.js` | API, session, SQLite schema, sample seed data and inventory transactions |
-| `test/booking.test.js` | Booking conflict and offer integration test |
-| `render.yaml` | One web service, secrets, health check and persistent disk |
-
-Neel Tara, Jolpoth and Shonar Nouka are **invented sample boats**. Nautilus is a sourced **concept preview** with illustrative, unverified room instances and dates; see [Nautilus showcase](NAUTILUS_SHOWCASE.md).
-
-## Inventory and price
-
-- A `boat` has rooms and dated departures. A `room` has capacity and default per-person price. `departure_prices` can override a room's rate for a specific departure. Listed total = capacity × effective rate; the rate is fixed in a hold when checkout starts.
-- A confirmed booking or active checkout hold claims one room for one departure. An owner can block an external sale; the prototype records that as a zero-value booking.
-- An offer stores proposed/final **total** and guest count. It does not create a hold or reduce room privacy.
-- Owner edits can publish or hide a boat/room, close or reopen departures, and block/unblock external sales. Checkout rechecks that the room and departure are still open.
-- Current schema does not support cabin-specific policies, whole-boat charter, multiple rooms in one checkout, or a structured route/meal catalog. Model those before onboarding owners.
-
-## Booking state
-
-```mermaid
-stateDiagram-v2
-  [*] --> Available
-  Available --> Held: Checkout starts
-  Held --> Confirmed: Demo checkout
-  Held --> Available: Hold expires
-  Confirmed --> [*]
+```
+server.js              start-up and shutdown
+src/config.js          environment settings
+src/http/              router, request context, security headers, static files
+src/auth/              password hashing (scrypt), sessions, rate limiting, first admin
+src/db/                schema, migration from the booking prototype, reference and demo data
+src/domain/            catalogue search, operator and admin logic, analytics
+src/routes/            JSON API (api-*) and server-rendered pages (pages-*)
+src/views/             escaping HTML templates, layout, pages
+src/storage/           photographs on local disk or an S3-compatible bucket
+public/                stylesheets, browser scripts, artwork
+test/                  node:test suites
 ```
 
-A hold expires after ten minutes. Expired holds are cleared lazily on inventory API calls. A partial unique index prevents two active holds for a room/departure; a booking uniqueness constraint prevents two bookings. `BEGIN IMMEDIATE` guards the availability check and claim together. The test runs two concurrent holds and expects one success and one conflict.
+## Why this shape
 
-**Production change:** `/api/checkout` currently books immediately after a demo button click. Real confirmation must follow a verified payment event, with idempotency, checkout expiry, failure recovery and reconciliation.
+- **Public pages are rendered on the server** so each boat has a real address that search engines and WhatsApp
+  previews can read, and search works without JavaScript.
+- **The operator and admin screens are small browser applications** over the JSON API.
+- **SQLite** suits one instance with modest writes. Move to PostgreSQL only when more than one instance is needed.
 
-## Offer state
+## Security
 
-```mermaid
-stateDiagram-v2
-  [*] --> Pending
-  Pending --> Accepted: Owner accepts
-  Pending --> Countered: Owner counters
-  Pending --> Declined: Owner declines
-  Countered --> Accepted: Traveler accepts
-  Accepted --> Booked: Checkout
-  Pending --> Expired
-  Countered --> Expired
-  Accepted --> Expired
-```
+- Individual accounts. Passwords are hashed with scrypt. Sessions are random tokens stored as hashes, in
+  `HttpOnly`, `SameSite=Lax` cookies (`Secure` in production).
+- Writes require a same-origin request. JSON routes require `Content-Type: application/json`.
+- Every operator record is loaded through the signed-in operator, so changing an id in a request finds nothing.
+- A strict Content Security Policy: no inline scripts or styles.
+- Uploads are checked by content, size-limited, and stored under random names.
+- View and contact counts keep a keyed hash that changes daily, not the visitor's address.
 
-Offers begin with a 48-hour expiry; accepted or countered prices last 24 hours. The room can sell while an offer is open. Checkout holds it only if still available. Retrieval by random ID and phone-string matching on counter acceptance are **demo conveniences, not adequate customer identity verification**.
+## Limits
 
-## API
-
-Write endpoints accept JSON; amounts are integer BDT. Owner endpoints require a shared demo owner cookie.
-
-| Method | Path | Purpose |
-| --- | --- | --- |
-| GET | `/api/health`, `/api/catalog` | Health; boats and room availability |
-| POST | `/api/holds`, `/api/checkout` | Timed hold; **simulated** booking |
-| GET | `/api/bookings/:id` | Sample booking without guest contact fields |
-| POST / GET | `/api/offers`, `/api/offers/:id` | Propose and inspect offer |
-| POST | `/api/offers/:id/accept` | Accept counteroffer |
-| POST / GET | `/api/login`, `/api/logout`, `/api/session` | Demo owner session |
-| GET | `/api/owner/overview`, `/api/owner/catalog` | Offers, bookings and editable catalog |
-| POST | `/api/owner/boats`, `/api/owner/rooms`, `/api/owner/prices` | Create/edit listings and dated rates |
-| POST | `/api/owner/departures`, `/api/owner/departures/status` | Add dates; open/close sales |
-| POST | `/api/owner/rooms/block`, `/api/owner/rooms/unblock`, `/api/owner/offers/:id` | External sales and offers |
-
-## Known limitations
-
-- Shared owner password reaches all boats; no individual authorization, rate limiting, audit trail or notifications.
-- No payment records or payouts. Displayed 5% fee is an **illustrative deduction from the total**, not an extra customer charge.
-- Public booking lookup uses an unguessable ID, not a customer account. Off-platform sales require manual blocking.
-- CSS artwork replaces verified photos. Safety equipment, policies, route permissions and operator identity are not verified.
-- SQLite on one Render disk cannot scale horizontally. A shared datastore and migration will be needed later.
-- `SEED_DEMO_DATA=false` disables sample seeding on a fresh database but does not delete samples already stored. The owner dashboard is still a shared demo account, not tenant isolation.
-
-Production design needs owner/customer accounts, per-departure rates, provider-supported payments and payouts, refunds, immutable policy snapshots, trip-change notices, support, data protection and backups.
+- Rate limits are kept in memory and reset on restart.
+- No SMS or email, so phone numbers are not proven at registration (admin review covers publication) and
+  password resets go through an administrator.
+- One instance only: SQLite file and local photos are on one disk.

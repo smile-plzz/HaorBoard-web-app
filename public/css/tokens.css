@@ -1,0 +1,92 @@
+/* HaorBoard design tokens. The haor: deep water, monsoon sky, varnished wooden boats,
+   paddy reed and the Meghalaya hills on the horizon. Text and background pairs meet WCAG AA. */
+:root {
+  color-scheme: light;
+
+  /* Water */
+  --water-900: #072a33;
+  --water-800: #0c3b46;
+  --water-700: #11525c;
+  --water-600: #15656e;
+  --water-300: #86c2bf;
+  --water-100: #dbeeea;
+  --water-50: #eef7f4;
+
+  /* Monsoon sky and hills */
+  --sky-200: #d3e3ea;
+  --sky-50: #edf4f7;
+  --hill-500: #5b7391;
+  --hill-700: #38506f;
+
+  /* Boat wood, lantern, reed, warning red */
+  --wood-700: #6b3d22;
+  --wood-600: #8a522d;
+  --wood-100: #f3e4d3;
+  --sun-300: #f2bf66;
+  --sun-200: #f8d79b;
+  --sun-100: #fcedcb;
+  --sun-800: #6f4705;
+  --reed-700: #365a27;
+  --reed-100: #e1edd4;
+  --danger-800: #84211a;
+  --danger-700: #a12b22;
+  --danger-100: #fbe5e1;
+  --whatsapp-700: #0a6b41;
+  --whatsapp-800: #075433;
+
+  /* Roles: page CSS should use these rather than the raw scales */
+  --color-bg: #f7f4ec;
+  --color-surface: #ffffff;
+  --color-surface-alt: var(--water-50);
+  --color-surface-warm: #fbf8f1;
+  --color-ink: #122a30;
+  --color-ink-soft: #46595e;
+  --color-ink-inverse: #f4f1e8;
+  --color-ink-inverse-soft: #b9cfcd;
+  --color-line: #dbe1da;
+  --color-line-strong: #768b8c;
+  --color-link: var(--water-600);
+  --color-primary: var(--water-700);
+  --color-primary-hover: var(--water-800);
+  --color-accent: var(--wood-600);
+  --color-focus: #b05200;
+
+  /* Type: Fraunces for headings, Hind Siliguri for text (both read Bangla via fallbacks) */
+  --font-display: 'Fraunces', 'Noto Serif Bengali', Georgia, 'Times New Roman', serif;
+  --font-body: 'Hind Siliguri', 'Noto Sans Bengali', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --step--2: 0.8125rem;
+  --step--1: 0.9375rem;
+  --step-0: 1.0625rem;
+  --step-1: clamp(1.15rem, 1.1rem + 0.25vw, 1.3rem);
+  --step-2: clamp(1.35rem, 1.22rem + 0.6vw, 1.7rem);
+  --step-3: clamp(1.65rem, 1.38rem + 1.2vw, 2.35rem);
+  --step-4: clamp(2.05rem, 1.55rem + 2.2vw, 3.25rem);
+  --step-5: clamp(2.45rem, 1.6rem + 3.8vw, 4.4rem);
+  --leading-tight: 1.14;
+  --leading-body: 1.6;
+
+  /* Spacing */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+  --space-8: 4rem;
+  --space-9: 6rem;
+  --gutter: clamp(1rem, 4vw, 2.25rem);
+
+  /* Shape and depth */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 20px;
+  --radius-pill: 999px;
+  --shadow-sm: 0 1px 2px rgba(7, 42, 51, 0.08), 0 1px 1px rgba(7, 42, 51, 0.05);
+  --shadow-md: 0 14px 30px -18px rgba(7, 42, 51, 0.42), 0 2px 6px rgba(7, 42, 51, 0.06);
+  --shadow-lg: 0 30px 70px -24px rgba(7, 42, 51, 0.55);
+
+  --touch: 2.75rem; /* 44px minimum target */
+  --width-page: 75rem;
+  --width-narrow: 46rem;
+}

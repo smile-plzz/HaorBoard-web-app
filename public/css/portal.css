@@ -1,0 +1,76 @@
+/* Operator portal and administrator pages. Shared components live in components.css. */
+
+.portal-auth { max-width: 34rem; padding-bottom: var(--space-4); }
+.portal-app { max-width: 64rem; padding-top: var(--space-3); }
+
+.portal-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.portal-bar .tabs { flex: 1 1 16rem; min-width: 0; margin: 0; }
+.portal-signed-out { margin-top: var(--space-3); }
+
+.portal-section { margin-top: var(--space-6); }
+.portal-step > * + * { margin-top: var(--space-4); }
+.portal-panel-host { margin-top: var(--space-5); }
+.portal-panel { scroll-margin-top: var(--space-4); }
+
+.portal-list { display: grid; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
+.portal-list > li { margin: 0; }
+.portal-item { display: flex; flex-wrap: wrap; gap: var(--space-4); padding: var(--space-4); }
+.portal-item__main { display: flex; flex: 1 1 15rem; flex-direction: column; gap: var(--space-2); min-width: 0; }
+.portal-item__main > * { margin: 0; }
+.portal-item__title { font-size: var(--step-1); overflow-wrap: anywhere; }
+.portal-item__meta { color: var(--color-ink-soft); font-size: var(--step--1); overflow-wrap: anywhere; }
+.portal-reason { color: var(--danger-800); font-size: var(--step--1); overflow-wrap: anywhere; }
+.portal-thumb { width: 8rem; height: 5.5rem; border-radius: var(--radius-sm); object-fit: cover; background: var(--water-100); }
+.portal-group__title { margin: var(--space-4) 0 var(--space-2); font-size: var(--step-1); }
+.portal-badges { display: inline-flex; flex-wrap: wrap; gap: var(--space-2); }
+.portal-break { overflow-wrap: anywhere; }
+.portal-cell { min-width: 0; overflow-wrap: anywhere; }
+.portal-filters { gap: var(--space-3); }
+.portal-sub { margin-top: var(--space-4); padding-top: var(--space-4); border-top: 1px solid var(--color-line); }
+.portal-secret { font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-size: var(--step-1); letter-spacing: 0.04em; }
+
+/* ---------- Boat editor ---------- */
+.portal-editor-header h1 { margin-bottom: var(--space-3); font-size: var(--step-3); overflow-wrap: anywhere; }
+.portal-steps ol { display: grid; grid-template-columns: repeat(auto-fill, minmax(7.25rem, 1fr)); gap: var(--space-2); margin: 0 0 var(--space-5); padding: 0; list-style: none; }
+.portal-steps li { margin: 0; }
+.portal-steps__link { display: flex; align-items: center; gap: var(--space-2); height: 100%; min-height: var(--touch); padding: var(--space-1) var(--space-2); border: 1px solid var(--color-line); border-radius: var(--radius-sm); background: var(--color-surface); color: var(--color-ink); font-size: var(--step--1); font-weight: 600; line-height: 1.2; text-decoration: none; }
+.portal-steps__link:hover { border-color: var(--water-700); text-decoration: none; }
+.portal-steps__link[aria-current='step'] { border-color: var(--water-800); background: var(--water-800); color: var(--color-ink-inverse); }
+.portal-steps__number { display: inline-grid; flex: none; place-items: center; width: 1.5rem; height: 1.5rem; border-radius: 50%; background: var(--water-100); color: var(--water-800); font-size: var(--step--2); }
+.portal-step__title { font-size: var(--step-2); }
+.portal-step__title:focus:not(:focus-visible) { outline: none; }
+.portal-step__nav { justify-content: space-between; margin-top: var(--space-6); }
+
+/* ---------- Photos ---------- */
+.portal-drop--over { border-color: var(--color-focus); background: var(--sun-100); }
+.portal-caption { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); padding: var(--space-3) var(--space-3) 0; }
+.portal-caption .field { width: 100%; }
+.portal-cover { margin: 0; padding: var(--space-3) var(--space-3) 0; }
+.portal-tray img[draggable], .gallery--manage img[draggable='true'] { cursor: grab; }
+
+/* ---------- Prices ---------- */
+.portal-choice .check-group { grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: var(--space-2); }
+.portal-choice .check { padding: var(--space-3); border: 1.5px solid var(--color-line); border-radius: var(--radius-sm); }
+.portal-choice .check:has(input:checked) { border-color: var(--water-700); background: var(--water-50); box-shadow: inset 0 0 0 1px var(--water-700); }
+.portal-choice .check:has(input:disabled) { opacity: 0.6; cursor: not-allowed; }
+.portal-preview { padding: var(--space-4); border: 1px solid var(--water-300); border-radius: var(--radius-sm); background: var(--water-50); }
+.portal-preview > * { margin: 0; }
+.portal-preview strong { font-size: var(--step-1); overflow-wrap: anywhere; }
+.portal-price { font-family: var(--font-display); font-size: var(--step-1); font-weight: 600; overflow-wrap: anywhere; }
+
+/* ---------- Checklist ---------- */
+.portal-checklist { display: grid; gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
+.portal-check { display: flex; align-items: center; gap: var(--space-3); margin: 0; }
+.portal-check__link { display: flex; flex: 1; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: var(--touch); text-decoration: none; }
+.portal-check__link > span:first-child { text-decoration: underline; }
+.portal-check__state { flex: none; color: var(--color-ink-soft); font-size: var(--step--1); }
+.portal-check__mark { flex: none; width: 1.5rem; color: var(--color-ink-soft); font-weight: 700; text-align: center; }
+.portal-check--done .portal-check__mark { color: var(--reed-700); }
+
+@media (max-width: 40em) {
+  /* All sections stay visible on a phone; Sign out moves below them. */
+  .portal-bar .tabs { flex-basis: 100%; flex-wrap: wrap; overflow: visible; }
+  .portal-bar > .btn { margin-left: auto; }
+  .portal-thumb { width: 100%; height: auto; aspect-ratio: 16 / 9; }
+  .portal-step__nav > .btn { flex: 1 1 10rem; }
+}
