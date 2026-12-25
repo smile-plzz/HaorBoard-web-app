@@ -44,7 +44,7 @@ Choose what the price is for, type the amount, and read the line **Travellers wi
 
 You can choose photos or drag them in, up to 30 for the boat and 10 for each room. They are made smaller on your
 phone before sending, and the place where they were taken is removed. Press **Add photos** to send them.
-Only use photos that are yours.
+Only use photos that are yours. All your photos together can take up to 100 MB; delete old ones if it fills.
 
 ## 3. Publish
 

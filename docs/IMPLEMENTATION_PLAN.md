@@ -31,9 +31,34 @@ Branch: `feat/discovery-platform`. The live site deploys from `main` and is unch
 | T4 | SEO, information pages, demonstration data | Agent 6 content | T1 | Done |
 | T5 | Home, search and boat pages | Agent 3 traveller | T2, T3 | Done |
 | T6 | Registration, operator portal and admin screens | Agent 4 operator | T2, T3 | Done |
-| T7 | Security and quality review | Agent 5 QA | T4, T5, T6 | In progress |
-| T8 | Integration, browser check, documentation, report | Lead | T7 | Not started |
+| T7 | Security and quality review | Agent 5 QA | T4, T5, T6 | Done |
+| T8 | Integration, browser check, documentation, report | Lead | T7 | Done |
 
 ## Dependency order
 
 T1, then T2 + T3 + T4 together, then T5 + T6 together, then T7, then T8.
+
+## Evidence
+
+| ID | Main files | Checked by |
+| --- | --- | --- |
+| T1 | `src/db`, `src/http`, `src/auth`, `src/storage`, `docs/API.md` | `test/foundation.test.js` |
+| T2 | `src/routes/api-*`, `src/domain` | `test/api-*.test.js` |
+| T3 | `src/views/layout.js`, `components.js`, `public/css`, `public/js/ui.js` | headless Edge, 360 and 1280 px |
+| T4 | `src/views/seo.js`, `pages/info.js`, `src/db/seed.js` | `test/content.test.js` |
+| T5 | `src/routes/pages-public.js`, `src/views/pages` | `test/pages-public.test.js`, headless Edge, 390 and 1280 px |
+| T6 | `public/js/portal`, `public/js/admin`, the two guides | `test/pages-portal.test.js`, headless Edge |
+| T7 | fixes across the above | `test/security.test.js`, `test/hardening.test.js` |
+| T8 | documentation | 80 tests on Node 22.23 and 24.19.0; admin approval, contact taps and operator counts in headless Edge |
+
+## Open before launch
+
+- Confirm the Render service has a paid instance with a disk, and set `ADMIN_PHONE`.
+- No preview deployment yet. Nothing has run on Render, on a real phone, in Safari or Firefox, or with a screen reader.
+- After first deploy, check that rate limits apply per visitor (`docs/DEPLOYMENT.md`).
+- Object storage has been tested against the AWS signature example, not against a real bucket.
+- Publish a contact address on the privacy page.
+- Old guest names and phone numbers remain in `legacy_*` tables until their removal is approved.
+- Photos stay reachable by their address after a listing is suspended.
+- Migrated non-demo prototype listings have no owner and cannot be published (the live catalogue had none).
+

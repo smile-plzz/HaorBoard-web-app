@@ -14,7 +14,7 @@ including photos, prices and dates. **Preview** shows it as a traveller would se
 | --- | --- | --- |
 | Approve | Waiting for review | Published |
 | Do not approve | Waiting for review | The operator sees your reason and can send it again |
-| Suspend | Published, waiting or draft | Hidden from travellers. The operator sees your reason |
+| Suspend | Any listing that is not already suspended | Hidden from travellers. The operator sees your reason |
 | Reinstate | Suspended | Back to draft. It must be sent and approved again |
 | Mark as reviewed | Edited since approval | Clears the "Edited" mark |
 | Feature / Remove from featured | Any time | Featured boats are listed first |
