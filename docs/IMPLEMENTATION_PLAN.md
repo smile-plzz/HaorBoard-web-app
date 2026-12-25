@@ -26,12 +26,12 @@ Branch: `feat/discovery-platform`. The live site deploys from `main` and is unch
 | ID | Task | Worker | Depends on | Status |
 | --- | --- | --- | --- | --- |
 | T1 | Schema, legacy migration, HTTP core, sessions, storage, API contract | Lead | | Done |
-| T2 | Accounts, catalogue search, operator, media and admin APIs | Agent 1 backend | T1 | Not started |
-| T3 | Design system and page shell | Agent 2 design | T1 | Not started |
-| T4 | SEO, information pages, demonstration data | Agent 6 content | T1 | Not started |
-| T5 | Home, search and boat pages | Agent 3 traveller | T2, T3 | Not started |
-| T6 | Registration, operator portal and admin screens | Agent 4 operator | T2, T3 | Not started |
-| T7 | Security and quality review | Agent 5 QA | T4, T5, T6 | Not started |
+| T2 | Accounts, catalogue search, operator, media and admin APIs | Agent 1 backend | T1 | Done |
+| T3 | Design system and page shell | Agent 2 design | T1 | Done |
+| T4 | SEO, information pages, demonstration data | Agent 6 content | T1 | Done |
+| T5 | Home, search and boat pages | Agent 3 traveller | T2, T3 | Done |
+| T6 | Registration, operator portal and admin screens | Agent 4 operator | T2, T3 | Done |
+| T7 | Security and quality review | Agent 5 QA | T4, T5, T6 | In progress |
 | T8 | Integration, browser check, documentation, report | Lead | T7 | Not started |
 
 ## Dependency order

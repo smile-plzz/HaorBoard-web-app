@@ -228,8 +228,13 @@ function addBoat(db, boat, operatorId, now, start) {
       price.basis, price.amount, price.label || PRICE_LABEL, price.guests ?? null, now, now);
   }
 
+  addDepartures(db, boatId, boat, trips, now, start);
+}
+
+function addDepartures(db, boatId, boat, trips, now, start) {
   for (const plan of boat.departures) {
     const trip = trips.get(plan.trip);
+    if (!trip) continue;
     for (let n = 0; n < plan.count; n++) {
       const date = addDays(start, plan.first + n * plan.every);
       db.prepare(`INSERT INTO departure_schedules (boat_id,trip_id,departure_date,return_date,departure_info,notes,created_at)
@@ -239,12 +244,24 @@ function addBoat(db, boat, operatorId, now, start) {
   }
 }
 
-/** Adds the demonstration listings once. Does nothing when any demonstration boat already exists. */
+/** Demonstration dates run out after a few weeks, so a boat with none upcoming gets a new set. */
+function refreshDates(db, now, start) {
+  for (const boat of BOATS) {
+    const row = db.prepare('SELECT id FROM boats WHERE slug=? AND is_demo=1').get(boat.slug);
+    if (!row) continue;
+    if (db.prepare('SELECT 1 FROM departure_schedules WHERE boat_id=? AND departure_date>=? LIMIT 1').get(row.id, start)) continue;
+    const trips = new Map(boat.trips.map(trip =>
+      [trip.key, db.prepare('SELECT id,nights FROM trips WHERE boat_id=? AND name=?').get(row.id, trip.name)]));
+    addDepartures(db, row.id, boat, trips, now, start);
+  }
+}
+
+/** Adds the demonstration listings once; afterwards only tops up their advertised dates. */
 export function seedDemo(db) {
   transaction(db, () => {
-    if (db.prepare('SELECT 1 FROM boats WHERE is_demo=1 LIMIT 1').get()) return;
     const now = Date.now();
     const start = today();
+    if (db.prepare('SELECT 1 FROM boats WHERE is_demo=1 LIMIT 1').get()) return refreshDates(db, now, start);
     const operatorId = demoOperator(db, now);
     for (const boat of BOATS) addBoat(db, boat, operatorId, now, start);
   });

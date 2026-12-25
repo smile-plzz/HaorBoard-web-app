@@ -132,8 +132,8 @@ export function privacyPage(request) {
       <p>A published listing shows your business name, business description, operating location, contact and
       WhatsApp numbers, and the listing content and photos. Your name, email and address are not shown on it. If you
       use your sign-in number as a contact number, that number is public.</p>
-      <p>Photos may carry hidden information such as where they were taken. Remove it before uploading if you do not
-      want it shared.</p>
+      <p>The operator pages re-save each photo in your browser before uploading it, which removes hidden information
+      such as where it was taken. Check what is visible in the picture before you add it.</p>
 
       <h2>Cookies and outside services</h2>
       <p>The only cookie HaorBoard sets is a sign-in cookie for operators and administrators. It lasts up to seven

@@ -1,0 +1,51 @@
+/* Traveller pages only. Shared components live in components.css; classes here start with "pub-". */
+
+/* ---------- Home search ---------- */
+.pub-search { position: relative; z-index: 1; margin-top: -3.5rem; }
+.pub-search__form { display: grid; gap: var(--space-3) var(--space-4); grid-template-columns: minmax(0, 1fr); align-items: end; box-shadow: var(--shadow-lg); }
+@media (min-width: 40em) {
+  .pub-search__form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pub-search__submit { grid-column: 1 / -1; }
+}
+@media (min-width: 64em) {
+  .pub-search__form { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.2fr) minmax(0, 0.6fr) minmax(0, 1fr) auto; }
+  .pub-search__submit { grid-column: auto; }
+}
+/* Hidden error slots must not push the submit button out of line. */
+.pub-search__form > .field { justify-content: flex-end; }
+
+/* ---------- Catalogue ---------- */
+.pub-bar { align-items: flex-end; }
+.pub-count { font-size: var(--step-2); }
+.pub-sort { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-2); }
+.pub-sort .field { min-width: 13rem; }
+/* The filter group already draws a line under the facilities. */
+.pub-facilities { border-bottom: 0; }
+
+/* ---------- Boat page ---------- */
+.pub-head { padding-block: var(--space-4) var(--space-3); }
+.pub-head h1 { margin-bottom: var(--space-2); }
+
+.pub-cover { max-width: 40rem; overflow: hidden; border-radius: var(--radius-lg); }
+
+.pub-photos { display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); max-width: 44rem; }
+.pub-photos--room { max-width: 32rem; }
+.pub-photos > a { display: block; overflow: hidden; border-radius: var(--radius-md); background: var(--water-100); }
+.pub-photos img { width: 100%; height: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
+
+.pub-section { scroll-margin-top: var(--space-4); }
+.pub-section + .pub-section { padding-top: var(--space-6); border-top: 1px solid var(--color-line); }
+.pub-section h4 { margin-bottom: var(--space-2); }
+
+.pub-example { margin-top: var(--space-3); padding: var(--space-3) var(--space-4); border-radius: var(--radius-sm); background: var(--color-surface-alt); }
+
+/* The column stretches to the height of the page so the contact panel can stay in view. */
+.pub-aside { align-self: stretch; }
+.pub-contact { scroll-margin-top: var(--space-4); }
+@media (min-width: 56.25em) {
+  .pub-contact { max-height: calc(100vh - 2 * var(--space-4)); overflow-y: auto; }
+}
+
+@media print {
+  .pub-jump, .pub-wa { display: none !important; }
+}
