@@ -30,8 +30,15 @@ up before operators upload: photographs already on the disk are not moved automa
 
 ## Preview before production
 
-`main` deploys the live site. To preview, create a second Render web service from this branch with its own disk and
-settings, and set `SEED_DEMO_DATA=true`.
+`main` deploys the live site, so preview the branch in a second service. A free instance is enough for looking
+around: it has no disk, so everything typed into it is lost on restart.
+
+1. Push the branch to GitHub.
+2. In Render, choose **New > Web Service**, pick this repository and the branch `feat/discovery-platform`.
+3. Build command `npm install`, start command `npm start`, instance type **Free**, health check `/api/health`.
+4. Environment: `NODE_ENV=production`, `SESSION_SECRET` (a long random value), `ADMIN_PHONE`,
+   `ADMIN_PASSWORD`, `SEED_DEMO_DATA=true`. Do not set `DATA_DIR`.
+5. Run the smoke checks below, except the redeploy check. Delete the service when you are done.
 
 ## Client addresses
 
